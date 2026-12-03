@@ -63,9 +63,23 @@ export default function AdminTestsPage() {
 
   // Available questions for selection
   const [availableQuestions, setAvailableQuestions] = useState<any[]>([]);
+  const [loadingQuestions, setLoadingQuestions] = useState(false);
+  const [loadingEdit, setLoadingEdit] = useState(false);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
   const [qSearchQuery, setQSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('all');
+
+  // Cascading Syllabus Hierarchy Filters for Precise Lesson Assignment
+  const [syllabusNodes, setSyllabusNodes] = useState<{
+    classes: any[];
+    terms: any[];
+    units: any[];
+    lessons: any[];
+  }>({ classes: [], terms: [], units: [], lessons: [] });
+  const [classFilter, setClassFilter] = useState('');
+  const [termFilter, setTermFilter] = useState('');
+  const [unitFilter, setUnitFilter] = useState('');
+  const [lessonFilter, setLessonFilter] = useState('');
 
   // Dynamic Exams from Exams API
   const [exams, setExams] = useState<Array<{ id: string; title_en: string; title_ta: string }>>([]);
@@ -111,29 +125,72 @@ export default function AdminTestsPage() {
     }
   };
 
-  const fetchQuestions = async () => {
+  const fetchSyllabusHierarchy = async () => {
+    if (syllabusNodes.classes.length > 0) return;
     try {
-      const res = await fetch('/api/admin/questions?limit=1000');
+      const res = await fetch('/api/admin/syllabus?hierarchy=true');
+      const data = await res.json();
+      if (res.ok) {
+        setSyllabusNodes({
+          classes: data.classes || [],
+          terms: data.terms || [],
+          units: data.units || [],
+          lessons: data.lessons || [],
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load syllabus hierarchy:', err);
+    }
+  };
+
+  const fetchFilteredQuestions = async () => {
+    setLoadingQuestions(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('includeCounts', 'false');
+      params.set('tab', 'active');
+      params.set('limit', '250');
+      if (subjectFilter !== 'all') params.set('subject', subjectFilter);
+      if (classFilter) params.set('class', classFilter);
+      if (termFilter) params.set('term', termFilter);
+      if (unitFilter) params.set('unit', unitFilter);
+      if (lessonFilter) params.set('lesson', lessonFilter);
+      if (qSearchQuery.trim()) params.set('q', qSearchQuery.trim());
+
+      const res = await fetch(`/api/admin/questions?${params.toString()}`);
       const data = await res.json();
       if (res.ok) {
         setAvailableQuestions(data.questions || []);
       }
     } catch (err) {
       console.error(err);
+    } finally {
+      setLoadingQuestions(false);
     }
   };
 
   useEffect(() => {
     fetchTests();
-    fetchQuestions();
     fetchExams();
   }, []);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const timer = setTimeout(() => {
+      fetchFilteredQuestions();
+    }, qSearchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [isModalOpen, subjectFilter, classFilter, termFilter, unitFilter, lessonFilter, qSearchQuery]);
 
   const handleOpenCreateModal = () => {
     setEditingTestId(null);
     setSelectedQuestionIds([]);
     setQSearchQuery('');
     setSubjectFilter('all');
+    setClassFilter('');
+    setTermFilter('');
+    setUnitFilter('');
+    setLessonFilter('');
     setFormData({
       title_ta: '',
       title_en: '',
@@ -146,14 +203,19 @@ export default function AdminTestsPage() {
       negative_marking_rate: 0.0,
       is_published: true,
     });
+    fetchSyllabusHierarchy();
     setIsModalOpen(true);
   };
 
-  const handleOpenEditModal = (test: TestTemplate) => {
+  const handleOpenEditModal = async (test: TestTemplate) => {
     setEditingTestId(test.id);
     setSelectedQuestionIds(test.question_ids || []);
     setQSearchQuery('');
     setSubjectFilter('all');
+    setClassFilter('');
+    setTermFilter('');
+    setUnitFilter('');
+    setLessonFilter('');
     const existingScope = test.exam_scope || 'selected';
     const existingExamIds = Array.isArray(test.exam_ids) && test.exam_ids.length > 0
       ? test.exam_ids
@@ -167,11 +229,26 @@ export default function AdminTestsPage() {
       exam_ids: existingExamIds,
       exam_id: test.exam_id || existingExamIds[0] || 'group_4',
       duration_minutes: test.duration_minutes || 60,
-      total_marks: test.total_marks || (test.question_ids?.length ? test.question_ids.length * 1.5 : 0),
+      total_marks: test.total_marks || (test.question_count ? test.question_count * 1.5 : 0),
       negative_marking_rate: test.negative_marking_rate || 0.0,
       is_published: test.is_published ?? true,
     });
+    fetchSyllabusHierarchy();
     setIsModalOpen(true);
+
+    // Load full question_ids on demand when editing
+    setLoadingEdit(true);
+    try {
+      const res = await fetch(`/api/admin/tests/${test.id}`);
+      const data = await res.json();
+      if (res.ok && data.test?.question_ids) {
+        setSelectedQuestionIds(data.test.question_ids);
+      }
+    } catch (err) {
+      console.error('Failed to load test question IDs:', err);
+    } finally {
+      setLoadingEdit(false);
+    }
   };
 
   const handleToggleQuestionSelect = (qId: string) => {
@@ -186,26 +263,22 @@ export default function AdminTestsPage() {
     }
   };
 
-  // Filtered questions based on search query and subject
-  const filteredQuestions = useMemo(() => {
-    return availableQuestions.filter((q) => {
-      // Subject filter
-      if (subjectFilter !== 'all') {
-        const subId = q.syllabus?.subject_id || '';
-        if (subId !== subjectFilter) return false;
-      }
+  // Available options for cascading dropdowns
+  const availableTerms = useMemo(
+    () => syllabusNodes.terms.filter((t) => !classFilter || t.parent_id === classFilter),
+    [syllabusNodes.terms, classFilter]
+  );
+  const availableUnits = useMemo(
+    () => syllabusNodes.units.filter((u) => !termFilter || u.parent_id === termFilter),
+    [syllabusNodes.units, termFilter]
+  );
+  const availableLessons = useMemo(
+    () => syllabusNodes.lessons.filter((l) => !unitFilter || l.parent_id === unitFilter),
+    [syllabusNodes.lessons, unitFilter]
+  );
 
-      // Search query
-      if (!qSearchQuery.trim()) return true;
-      const lower = qSearchQuery.toLowerCase();
-      const idMatch = q.id?.toLowerCase().includes(lower);
-      const textMatch = getQuestionTitle(q).toLowerCase().includes(lower);
-      const diffMatch = q.difficulty?.toLowerCase().includes(lower);
-      const topicMatch = (q.syllabus?.topic_id || '').toLowerCase().includes(lower);
-
-      return idMatch || textMatch || diffMatch || topicMatch;
-    });
-  }, [availableQuestions, qSearchQuery, subjectFilter]);
+  // Server already filters by subject, class, term, unit, lesson, and search
+  const filteredQuestions = availableQuestions;
 
   const handleSelectAllFiltered = () => {
     const filteredIds = filteredQuestions.map((q) => q.id);
@@ -729,45 +802,122 @@ export default function AdminTestsPage() {
                 </div>
 
                 {/* Filter and Search Bar */}
-                <div className="flex flex-col sm:flex-row items-center gap-2">
-                  <div className="relative flex-1 w-full">
-                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search questions by ID, Tamil words, English words, topic..."
-                      value={qSearchQuery}
-                      onChange={(e) => setQSearchQuery(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 bg-slate-800/90 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-                    />
-                    {qSearchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setQSearchQuery('')}
-                        className="absolute right-2.5 top-2.5 text-slate-400 hover:text-white"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                <div className="space-y-2">
+                  <div className="flex flex-col sm:flex-row items-center gap-2">
+                    <div className="relative flex-1 w-full">
+                      <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Search questions by ID, Tamil words, English words, topic..."
+                        value={qSearchQuery}
+                        onChange={(e) => setQSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-slate-800/90 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                      {qSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setQSearchQuery('')}
+                          className="absolute right-2.5 top-2.5 text-slate-400 hover:text-white"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <select
+                      value={subjectFilter}
+                      onChange={(e) => setSubjectFilter(e.target.value)}
+                      className="w-full sm:w-48 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="all">All Subjects</option>
+                      <option value="general_tamil">General Tamil (பொதுத்தமிழ்)</option>
+                      <option value="indian_polity">Indian Polity</option>
+                      <option value="aptitude">Aptitude & Mental Ability</option>
+                      <option value="unit_8">Unit 8 (History & Culture of TN)</option>
+                    </select>
                   </div>
 
-                  <select
-                    value={subjectFilter}
-                    onChange={(e) => setSubjectFilter(e.target.value)}
-                    className="w-full sm:w-48 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value="all">All Subjects</option>
-                    <option value="general_tamil">General Tamil (பொதுத்தமிழ்)</option>
-                    <option value="indian_polity">Indian Polity</option>
-                    <option value="aptitude">Aptitude & Mental Ability</option>
-                    <option value="unit_8">Unit 8 (History & Culture of TN)</option>
-                  </select>
+                  {/* Cascading Class -> Term -> Iyal -> Lesson Filters */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    <select
+                      value={classFilter}
+                      onChange={(e) => {
+                        setClassFilter(e.target.value);
+                        setTermFilter('');
+                        setUnitFilter('');
+                        setLessonFilter('');
+                      }}
+                      className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="">All Standards (வகுப்பு)</option>
+                      {syllabusNodes.classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title_ta}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={termFilter}
+                      disabled={!classFilter || availableTerms.length === 0}
+                      onChange={(e) => {
+                        setTermFilter(e.target.value);
+                        setUnitFilter('');
+                        setLessonFilter('');
+                      }}
+                      className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-40"
+                    >
+                      <option value="">All Terms (பருவம்)</option>
+                      {availableTerms.map((tNode) => (
+                        <option key={tNode.id} value={tNode.id}>
+                          {tNode.title_ta}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={unitFilter}
+                      disabled={!termFilter || availableUnits.length === 0}
+                      onChange={(e) => {
+                        setUnitFilter(e.target.value);
+                        setLessonFilter('');
+                      }}
+                      className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-40"
+                    >
+                      <option value="">All Iyals / Units (இயல்)</option>
+                      {availableUnits.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.title_ta}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={lessonFilter}
+                      disabled={!unitFilter || availableLessons.length === 0}
+                      onChange={(e) => setLessonFilter(e.target.value)}
+                      className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 disabled:opacity-40"
+                    >
+                      <option value="">All Lessons (பாடம்)</option>
+                      {availableLessons.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.title_ta}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 {/* Question List Box */}
                 <div className="max-h-64 overflow-y-auto border border-slate-700/80 rounded-xl divide-y divide-slate-800/80 bg-slate-950/70 p-1">
-                  {filteredQuestions.length === 0 ? (
+                  {loadingQuestions || loadingEdit ? (
+                    <div className="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                      <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
+                      <span>{loadingEdit ? 'Loading test questions...' : 'Filtering questions...'}</span>
+                    </div>
+                  ) : filteredQuestions.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-500">
-                      No questions matched your search query. Try clearing the filter.
+                      No questions matched your filter. Try adjusting Standard, Term, Iyal, or Lesson.
                     </div>
                   ) : (
                     filteredQuestions.map((q) => {

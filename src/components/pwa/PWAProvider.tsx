@@ -79,18 +79,24 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    // Register Service Worker
+    // Register Service Worker & check for updates seamlessly
     if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'development') {
-      window.addEventListener('load', () => {
+      const registerSW = () => {
         navigator.serviceWorker
-          .register('/sw.js')
+          .register('/sw.js', { updateViaCache: 'none' })
           .then((reg) => {
-            console.log('[PWA] Service Worker registered with scope:', reg.scope);
+            reg.update().catch(() => {});
           })
           .catch((err) => {
             console.warn('[PWA] Service Worker registration failed:', err);
           });
-      });
+      };
+
+      if (document.readyState === 'complete') {
+        registerSW();
+      } else {
+        window.addEventListener('load', registerSW, { once: true });
+      }
     }
 
     // Capture install prompt

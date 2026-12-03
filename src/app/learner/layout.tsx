@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -47,9 +47,8 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [roleChecking, setRoleChecking] = useState(true);
   const { lang, toggleLang, t } = useLanguage();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const mainContentRef = useRef<HTMLElement>(null);
 
   // Auto-scroll main content area to top on route change
@@ -59,11 +58,16 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
+  // Non-blocking background role check (middleware already enforces role server-side)
   useEffect(() => {
+    const cachedRole = typeof window !== 'undefined' ? sessionStorage.getItem('tnpsc_verified_role') : null;
+    if (cachedRole === 'learner') return;
+
     async function checkRole() {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
+          sessionStorage.removeItem('tnpsc_verified_role');
           router.replace('/login');
           return;
         }
@@ -75,14 +79,13 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
           .single();
 
         if (profile?.role === 'admin') {
-          // Administrators cannot access learner portal
+          sessionStorage.setItem('tnpsc_verified_role', 'admin');
           router.replace('/admin');
           return;
         }
+        sessionStorage.setItem('tnpsc_verified_role', 'learner');
       } catch (err) {
         console.error('Role verification failed:', err);
-      } finally {
-        setRoleChecking(false);
       }
     }
 
@@ -90,17 +93,12 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
   }, [router, supabase]);
 
   const handleLogout = async () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('tnpsc_verified_role');
+    }
     await supabase.auth.signOut();
     window.location.href = '/login';
   };
-
-  if (roleChecking) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
 
   // Check if current route is an immersive full-screen view (e.g. Live Test Player, Print view, OMR Sheet)
   // These views require distraction-free 100vw x 100vh viewport without sidebar or outer layout padding

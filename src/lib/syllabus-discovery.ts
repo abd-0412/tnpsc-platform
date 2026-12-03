@@ -9,6 +9,40 @@ export interface NodeAncestry {
   classId?: string | null;
 }
 
+// Fast in-memory server cache for syllabus_nodes hierarchy (5 minutes TTL)
+// Eliminates 3 sequential DB round-trips per practice/test API call.
+interface CachedNode {
+  id: string;
+  level: string;
+  parent_id: string | null;
+}
+
+let syllabusNodeCache: Map<string, CachedNode> | null = null;
+let syllabusCacheTimestamp = 0;
+const SYLLABUS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function getSyllabusNodeMap(supabase: SupabaseClient): Promise<Map<string, CachedNode>> {
+  const now = Date.now();
+  if (syllabusNodeCache && now - syllabusCacheTimestamp < SYLLABUS_CACHE_TTL_MS) {
+    return syllabusNodeCache;
+  }
+
+  const { data } = await supabase
+    .from('syllabus_nodes')
+    .select('id, level, parent_id')
+    .eq('is_active', true);
+
+  const map = new Map<string, CachedNode>();
+  if (data) {
+    for (const row of data) {
+      map.set(row.id, row);
+    }
+    syllabusNodeCache = map;
+    syllabusCacheTimestamp = now;
+  }
+  return map;
+}
+
 /**
  * Resolves the hierarchical ancestry of any syllabus node by climbing parent_id relationships.
  */
@@ -24,11 +58,8 @@ export async function resolveSyllabusAncestry(
   if (!nodeId) return ancestry;
 
   try {
-    const { data: node } = await supabase
-      .from('syllabus_nodes')
-      .select('id, level, parent_id')
-      .eq('id', nodeId)
-      .single();
+    const nodeMap = await getSyllabusNodeMap(supabase);
+    const node = nodeMap.get(nodeId);
 
     if (!node) {
       // Fallback for short-codes or pattern matches (e.g. std-6-t1-i1-l1)
@@ -41,35 +72,23 @@ export async function resolveSyllabusAncestry(
 
     if (node.level === 'lesson') {
       ancestry.lessonId = node.id;
-      if (node.parent_id) {
-        ancestry.unitId = node.parent_id;
-        const { data: parentUnit } = await supabase
-          .from('syllabus_nodes')
-          .select('id, level, parent_id')
-          .eq('id', node.parent_id)
-          .single();
-        if (parentUnit?.parent_id) {
-          ancestry.termId = parentUnit.parent_id;
-          const { data: parentTerm } = await supabase
-            .from('syllabus_nodes')
-            .select('id, level, parent_id')
-            .eq('id', parentUnit.parent_id)
-            .single();
-          if (parentTerm?.parent_id) {
+      const parentUnit = node.parent_id ? nodeMap.get(node.parent_id) : undefined;
+      if (parentUnit) {
+        ancestry.unitId = parentUnit.id;
+        const parentTerm = parentUnit.parent_id ? nodeMap.get(parentUnit.parent_id) : undefined;
+        if (parentTerm) {
+          ancestry.termId = parentTerm.id;
+          if (parentTerm.parent_id) {
             ancestry.classId = parentTerm.parent_id;
           }
         }
       }
     } else if (node.level === 'unit') {
       ancestry.unitId = node.id;
-      if (node.parent_id) {
-        ancestry.termId = node.parent_id;
-        const { data: parentTerm } = await supabase
-          .from('syllabus_nodes')
-          .select('id, level, parent_id')
-          .eq('id', node.parent_id)
-          .single();
-        if (parentTerm?.parent_id) {
+      const parentTerm = node.parent_id ? nodeMap.get(node.parent_id) : undefined;
+      if (parentTerm) {
+        ancestry.termId = parentTerm.id;
+        if (parentTerm.parent_id) {
           ancestry.classId = parentTerm.parent_id;
         }
       }
@@ -113,9 +132,9 @@ export function buildSyllabusDiscoveryFilter(ancestry: NodeAncestry): string {
       const num = match[1];
       const padNum = num.padStart(2, '0');
       clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%lesson-${padNum}%)`);
-      clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%lesson-${num}%)`);
-      clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%ta-l${num}%)`);
-      clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%-l${num}%)`);
+      clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%lesson-${num}-%)`);
+      clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%ta-l${num}-%)`);
+      clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.ilike.%-u%-l${num})`);
       clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.eq.l${num})`);
     }
   }

@@ -28,7 +28,20 @@ export async function GET(request: NextRequest) {
     const { data: tests, error } = await supabase
       .from('test_templates')
       .select(`
-        *,
+        id,
+        title_en,
+        title_ta,
+        category,
+        exam_id,
+        exam_scope,
+        exam_ids,
+        duration_minutes,
+        total_marks,
+        negative_marking_rate,
+        question_count,
+        is_published,
+        created_at,
+        rules,
         exams (
           id,
           title_en,

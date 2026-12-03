@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('q') || '';
     const exam = searchParams.get('exam') || '';
     const subject = searchParams.get('subject') || '';
+    const classStd = searchParams.get('class') || '';
     const term = searchParams.get('term') || '';
     const unit = searchParams.get('unit') || '';
     const lesson = searchParams.get('lesson') || '';
@@ -39,8 +40,9 @@ export async function GET(request: NextRequest) {
     const kind = searchParams.get('kind') || '';
     const status = searchParams.get('status') || '';
     const tab = searchParams.get('tab') || 'active'; // 'active' | 'archived' | 'deleted'
+    const includeCounts = searchParams.get('includeCounts') !== 'false';
     const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '15', 10);
+    const limit = Math.min(500, Math.max(1, parseInt(searchParams.get('limit') || '15', 10)));
     const offset = (page - 1) * limit;
 
     let query = supabase
@@ -83,7 +85,16 @@ export async function GET(request: NextRequest) {
       }
     }
     if (subject) {
-      query = query.eq('syllabus->>subject_id', subject);
+      const normalizedSubject = subject === 'sub-tamil' ? 'general_tamil' : subject;
+      query = query.eq('syllabus->>subject_id', normalizedSubject);
+    }
+    if (classStd) {
+      const cleanStd = classStd.replace(/\D/g, '');
+      if (cleanStd) {
+        query = query.eq('syllabus->>class', cleanStd);
+      } else {
+        query = query.eq('syllabus->>class_id', classStd);
+      }
     }
     if (term) {
       if (term === 'all') {
@@ -94,16 +105,26 @@ export async function GET(request: NextRequest) {
     }
     if (unit) {
       if (unit === 'all') {
-        query = query.or('syllabus->>unit_scope.eq.all,syllabus->>term_scope.eq.all');
+        query = query.or('syllabus->>unit_scope.eq.all');
       } else {
-        query = query.or(`syllabus->>unit_id.eq.${unit},syllabus->>unit_scope.eq.all,syllabus->>term_scope.eq.all`);
+        query = query.or(`syllabus->>unit_id.eq.${unit},syllabus->>unit_scope.eq.all`);
       }
     }
     if (lesson) {
       if (lesson === 'all') {
-        query = query.or('syllabus->>lesson_scope.eq.all,syllabus->>unit_scope.eq.all,syllabus->>term_scope.eq.all');
+        query = query.or('syllabus->>lesson_scope.eq.all');
       } else {
-        query = query.or(`syllabus->>lesson_id.eq.${lesson},syllabus->>lesson_scope.eq.all,syllabus->>unit_scope.eq.all,syllabus->>term_scope.eq.all`);
+        // Support exact lesson_id match (plus slug variations like std-7-t1-i1-l1 -> ta-l1, lesson-01)
+        const numMatch = lesson.match(/-l(\d+)$/i);
+        if (numMatch && unit) {
+          const num = numMatch[1];
+          const padNum = num.padStart(2, '0');
+          query = query.or(
+            `syllabus->>lesson_id.eq.${lesson},and(syllabus->>unit_id.eq.${unit},syllabus->>lesson_id.ilike.%lesson-${padNum}%),and(syllabus->>unit_id.eq.${unit},syllabus->>lesson_id.ilike.%ta-l${num}-%),and(syllabus->>unit_id.eq.${unit},syllabus->>lesson_id.ilike.%-u%-l${num})`
+          );
+        } else {
+          query = query.eq('syllabus->>lesson_id', lesson);
+        }
       }
     }
 
@@ -121,24 +142,37 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Aggregate counts for tabs (strictly non-overlapping)
-    const [
-      { count: activeCount },
-      { count: archivedCount },
-      { count: deletedCount },
-      { count: draftCount },
-      { count: revisionCount },
-      { count: publishedCount },
-      { count: rejectedCount },
-    ] = await Promise.all([
-      supabase.from('questions').select('*', { count: 'exact', head: true }).eq('is_archived', false).is('deleted_at', null).neq('workflow->>status', 'rejected'),
-      supabase.from('questions').select('*', { count: 'exact', head: true }).eq('is_archived', true).is('deleted_at', null),
-      supabase.from('questions').select('*', { count: 'exact', head: true }).not('deleted_at', 'is', null),
-      supabase.from('questions').select('*', { count: 'exact', head: true }).eq('workflow->>status', 'draft').eq('is_archived', false).is('deleted_at', null),
-      supabase.from('questions').select('*', { count: 'exact', head: true }).or('workflow->>status.eq.under_revision,workflow->>status.eq.under_review').eq('is_archived', false).is('deleted_at', null),
-      supabase.from('questions').select('*', { count: 'exact', head: true }).eq('workflow->>status', 'published').eq('is_archived', false).is('deleted_at', null),
-      supabase.from('questions').select('*', { count: 'exact', head: true }).eq('workflow->>status', 'rejected').is('deleted_at', null),
-    ]);
+    let countsPayload: any = undefined;
+    if (includeCounts) {
+      // Aggregate counts for tabs (strictly non-overlapping)
+      const [
+        { count: activeCount },
+        { count: archivedCount },
+        { count: deletedCount },
+        { count: draftCount },
+        { count: revisionCount },
+        { count: publishedCount },
+        { count: rejectedCount },
+      ] = await Promise.all([
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('is_archived', false).is('deleted_at', null).neq('workflow->>status', 'rejected'),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('is_archived', true).is('deleted_at', null),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).not('deleted_at', 'is', null),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('workflow->>status', 'draft').eq('is_archived', false).is('deleted_at', null),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).or('workflow->>status.eq.under_revision,workflow->>status.eq.under_review').eq('is_archived', false).is('deleted_at', null),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('workflow->>status', 'published').eq('is_archived', false).is('deleted_at', null),
+        supabase.from('questions').select('*', { count: 'exact', head: true }).eq('workflow->>status', 'rejected').is('deleted_at', null),
+      ]);
+
+      countsPayload = {
+        active: activeCount || 0,
+        archived: archivedCount || 0,
+        deleted: deletedCount || 0,
+        drafts: draftCount || 0,
+        under_revision: revisionCount || 0,
+        published: publishedCount || 0,
+        rejected: rejectedCount || 0,
+      };
+    }
 
     return NextResponse.json({
       questions,
@@ -148,15 +182,7 @@ export async function GET(request: NextRequest) {
         total: count || 0,
         totalPages: Math.ceil((count || 0) / limit),
       },
-      counts: {
-        active: activeCount || 0,
-        archived: archivedCount || 0,
-        deleted: deletedCount || 0,
-        drafts: draftCount || 0,
-        under_revision: revisionCount || 0,
-        published: publishedCount || 0,
-        rejected: rejectedCount || 0,
-      },
+      ...(countsPayload ? { counts: countsPayload } : {}),
     });
   } catch (err: any) {
     console.error('Unexpected error in GET /api/admin/questions:', err);

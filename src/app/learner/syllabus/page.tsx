@@ -78,30 +78,55 @@ export default function LearnerSyllabusExplorerPage() {
     }
   };
 
+  const buildTree = (data: SyllabusNode[]): SyllabusNode[] => {
+    const map: Record<string, SyllabusNode> = {};
+    const roots: SyllabusNode[] = [];
+    data.forEach((item) => {
+      map[item.id] = { ...item, children: [] };
+    });
+    data.forEach((item) => {
+      if (item.parent_id && map[item.parent_id]) {
+        map[item.parent_id].children?.push(map[item.id]);
+      } else {
+        roots.push(map[item.id]);
+      }
+    });
+    return roots;
+  };
+
   const fetchSyllabus = async () => {
-    setLoading(true);
+    let hasCache = false;
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('tnpsc_syllabus_tree_v1');
+        if (cached) {
+          setNodes(JSON.parse(cached));
+          setLoading(false);
+          hasCache = true;
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+
+    if (!hasCache) setLoading(true);
+
     const { data, error } = await supabase
       .from('syllabus_nodes')
-      .select('*')
+      .select('id, parent_id, level, title_en, title_ta, order_index')
+      .eq('is_active', true)
       .order('order_index', { ascending: true });
 
     if (!error && data) {
-      const map: Record<string, SyllabusNode> = {};
-      const roots: SyllabusNode[] = [];
-
-      data.forEach((item: SyllabusNode) => {
-        map[item.id] = { ...item, children: [] };
-      });
-
-      data.forEach((item: SyllabusNode) => {
-        if (item.parent_id && map[item.parent_id]) {
-          map[item.parent_id].children?.push(map[item.id]);
-        } else {
-          roots.push(map[item.id]);
-        }
-      });
-
+      const roots = buildTree(data as SyllabusNode[]);
       setNodes(roots);
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem('tnpsc_syllabus_tree_v1', JSON.stringify(roots));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
     }
     setLoading(false);
   };
@@ -241,6 +266,7 @@ export default function LearnerSyllabusExplorerPage() {
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
                 <Link
                   href={`/learner/practice?nodeId=${selectedStandard.id}&type=class&title=${encodeURIComponent(lang === 'en' ? selectedStandard.title_en : selectedStandard.title_ta)}`}
+                  prefetch={false}
                   className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
@@ -304,6 +330,7 @@ export default function LearnerSyllabusExplorerPage() {
                     <div className="flex items-center space-x-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <Link
                         href={`/learner/practice?nodeId=${term.id}&type=term&title=${encodeURIComponent(lang === 'en' ? term.title_en : term.title_ta)}`}
+                        prefetch={false}
                         className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
                       >
                         <Sparkles className="w-3 h-3 text-amber-400" />
@@ -367,6 +394,7 @@ export default function LearnerSyllabusExplorerPage() {
                               <div className="flex items-center space-x-2 self-start sm:self-auto">
                                 <Link
                                   href={`/learner/practice?nodeId=${iyal.id}&type=unit&title=${encodeURIComponent(lang === 'en' ? iyal.title_en : iyal.title_ta)}`}
+                                  prefetch={false}
                                   className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
                                 >
                                   <span>{t('பயிற்சி', 'Practice')}</span>
@@ -417,6 +445,7 @@ export default function LearnerSyllabusExplorerPage() {
                                     <div className="flex items-center gap-2 shrink-0 self-end sm:self-center pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60 w-full sm:w-auto justify-end">
                                       <Link
                                         href={`/learner/practice?nodeId=${les.id}&type=lesson&title=${encodeURIComponent(lang === 'en' ? les.title_en : les.title_ta)}`}
+                                        prefetch={false}
                                         className="flex-1 sm:flex-none inline-flex items-center justify-center space-x-1.5 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition text-center whitespace-nowrap"
                                       >
                                         <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />

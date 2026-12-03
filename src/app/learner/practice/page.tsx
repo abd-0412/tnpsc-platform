@@ -141,7 +141,7 @@ function PracticeSession() {
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [pyqOnly, setPyqOnly] = useState<boolean>(false);
-  const [limitChoice, setLimitChoice] = useState<string>('all');
+  const [limitChoice, setLimitChoice] = useState<string>(nodeIdParam ? 'all' : '50');
 
   // Session States
   const [questions, setQuestions] = useState<QuestionItem[]>([]);

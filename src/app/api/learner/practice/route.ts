@@ -38,17 +38,19 @@ export async function GET(request: NextRequest) {
     const nodeId = searchParams.get('nodeId') || '';
     const pyqOnly = searchParams.get('pyqOnly') === 'true';
     const limitParam = searchParams.get('limit');
-    let limit = 500;
+    let limit = nodeId ? 200 : 50;
     if (limitParam && limitParam !== 'all') {
       const parsed = parseInt(limitParam, 10);
       if (!isNaN(parsed) && parsed > 0) {
-        limit = Math.min(500, parsed);
+        limit = Math.min(250, parsed);
       }
+    } else if (limitParam === 'all') {
+      limit = nodeId ? 250 : 100;
     }
 
     let query = supabase
       .from('questions')
-      .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags, workflow')
+      .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags')
       .eq('is_archived', false)
       .eq('workflow->>status', 'published');
 
@@ -92,7 +94,7 @@ export async function GET(request: NextRequest) {
       if (ancestry.unitId) {
         let fallbackQuery = supabase
           .from('questions')
-          .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags, workflow')
+          .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags')
           .eq('is_archived', false)
           .eq('workflow->>status', 'published')
           .eq('syllabus->>unit_id', ancestry.unitId);

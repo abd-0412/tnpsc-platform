@@ -1,81 +1,64 @@
-// TNPSC Smart Prep - Service Worker (Phase 13: Offline Study Engine)
-const CACHE_NAME = 'tnpsc-prep-v1.0.1';
+// TNPSC Smart Prep - Service Worker (High-Performance PWA Cache Engine)
+const CACHE_NAME = 'tnpsc-prep-v1.0.2';
 const STATIC_ASSETS = [
-  '/',
-  '/learner',
   '/learner/offline',
-  '/learner/capsules',
-  '/learner/practice',
   '/manifest.json',
   '/icons/icon-192.svg',
   '/icons/icon-512.svg',
   '/favicon.ico',
 ];
 
-// Install Event: Pre-cache App Shell & Core Assets
+// Install Event: Pre-cache resilient assets without aborting on individual failures
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Pre-caching offline study assets');
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[SW] Some non-critical assets skipped during precache:', err);
-      });
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        STATIC_ASSETS.map((asset) => cache.add(asset).catch(() => null))
+      );
     })
   );
   self.skipWaiting();
 });
 
-// Activate Event: Clean up legacy caches immediately
+// Activate Event: Purge legacy caches immediately and take control
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
-            console.log('[SW] Purging outdated cache:', key);
             return caches.delete(key);
           }
+          return Promise.resolve();
         })
-      );
-    })
+      )
+    )
   );
   self.clients.claim();
 });
 
-// Fetch Event: Intelligent Offline Strategy
+// Fetch Event: Cache-First for immutable Next.js chunks & icons; Network-First for API & pages
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests or chrome-extension protocols
   if (request.method !== 'GET' || !url.protocol.startsWith('http')) {
     return;
   }
 
-  // 1. Next.js Static Chunks & Code: Network-First with Cache fallback to prevent hydration mismatches
-  if (url.pathname.startsWith('/_next/static')) {
-    event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => caches.match(request))
-    );
+  // Never intercept Supabase or API routes into SW cache on normal fetches (let browser/Network handle live data)
+  if (url.pathname.startsWith('/api/') || url.hostname.includes('supabase.co')) {
     return;
   }
 
-  // 2. Media / Icons / Fonts: Cache-First with revalidation
+  // 1. Next.js Immutable Static Chunks & Fonts: Cache-First (Instant PWA load)
   if (
+    url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.endsWith('.svg') ||
     url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.ico')
+    url.pathname.endsWith('.ico') ||
+    url.pathname.endsWith('.woff2')
   ) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
@@ -96,12 +79,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation Requests (HTML pages) -> Network-First with Offline Shell fallback
+  // 2. Navigation Requests (HTML pages): Network-First with offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (networkResponse && networkResponse.status === 200 && !networkResponse.redirected) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(request, responseClone);
@@ -110,31 +93,20 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          // If network failed, check cache for the specific page or return offline page
           return caches.match(request).then((cached) => {
             if (cached) return cached;
             return caches.match('/learner/offline').then((offlineShell) => {
-              if (offlineShell) return offlineShell;
-              return caches.match('/learner');
+              return offlineShell || caches.match('/learner');
             });
           });
         })
     );
     return;
   }
-
-  // 3. API & Data Requests -> Network-First
-  event.respondWith(
-    fetch(request).catch(() => {
-      return caches.match(request);
-    })
-  );
 });
 
-// Listen for message events from client
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
 });
-

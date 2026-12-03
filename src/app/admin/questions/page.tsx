@@ -42,6 +42,10 @@ export default function QuestionBankPage() {
   // Filters
   const [search, setSearch] = useState('');
   const [subject, setSubject] = useState('');
+  const [classStd, setClassStd] = useState('');
+  const [termFilter, setTermFilter] = useState('');
+  const [unitFilter, setUnitFilter] = useState('');
+  const [lessonFilter, setLessonFilter] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
@@ -60,8 +64,14 @@ export default function QuestionBankPage() {
     rejected: 0,
   });
 
-  // Dynamic Subjects from Syllabus API
+  // Dynamic Syllabus Hierarchy from Syllabus API
   const [subjects, setSubjects] = useState<Array<{ id: string; title_ta: string; title_en: string }>>([]);
+  const [syllabusHierarchy, setSyllabusHierarchy] = useState<{
+    classes: any[];
+    terms: any[];
+    units: any[];
+    lessons: any[];
+  }>({ classes: [], terms: [], units: [], lessons: [] });
 
   // Universal Selection State
   const [selectionMode, setSelectionMode] = useState<'page' | 'all_matching'>('page');
@@ -89,20 +99,26 @@ export default function QuestionBankPage() {
   const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
   const [rejectionTargetIds, setRejectionTargetIds] = useState<string[]>([]);
 
-  // 1. Fetch Subjects once
+  // 1. Fetch Syllabus Hierarchy once
   useEffect(() => {
-    async function loadSubjects() {
+    async function loadHierarchy() {
       try {
-        const res = await fetch('/api/admin/syllabus?level=subject');
+        const res = await fetch('/api/admin/syllabus?hierarchy=true');
         const data = await res.json();
-        if (data.nodes) {
-          setSubjects(data.nodes);
+        if (data.subjects) {
+          setSubjects(data.subjects);
         }
+        setSyllabusHierarchy({
+          classes: data.classes || [],
+          terms: data.terms || [],
+          units: data.units || [],
+          lessons: data.lessons || [],
+        });
       } catch (err) {
-        console.error('Failed to load subjects', err);
+        console.error('Failed to load syllabus hierarchy', err);
       }
     }
-    loadSubjects();
+    loadHierarchy();
   }, []);
 
   // 2. Fetch Questions
@@ -114,6 +130,10 @@ export default function QuestionBankPage() {
       params.set('tab', activeTab);
       if (search) params.set('q', search);
       if (subject) params.set('subject', subject);
+      if (classStd) params.set('class', classStd);
+      if (termFilter) params.set('term', termFilter);
+      if (unitFilter) params.set('unit', unitFilter);
+      if (lessonFilter) params.set('lesson', lessonFilter);
       if (difficulty) params.set('difficulty', difficulty);
       if (kind) params.set('kind', kind);
       if (status && activeTab === 'active') params.set('status', status);
@@ -142,7 +162,7 @@ export default function QuestionBankPage() {
 
   useEffect(() => {
     fetchQuestions();
-  }, [activeTab, page, difficulty, kind, status, subject]);
+  }, [activeTab, page, difficulty, kind, status, subject, classStd, termFilter, unitFilter, lessonFilter]);
 
   // Handle Search on Enter
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -718,6 +738,88 @@ export default function QuestionBankPage() {
               <span>View Mode: <strong className="text-amber-400 uppercase">{activeTab}</strong></span>
             </div>
           )}
+        </div>
+
+        {/* Cascading Standard -> Term -> Iyal -> Lesson Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs pt-1 border-t border-slate-700/50">
+          <select
+            value={classStd}
+            onChange={(e) => {
+              setClassStd(e.target.value);
+              setTermFilter('');
+              setUnitFilter('');
+              setLessonFilter('');
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-300 focus:outline-none focus:ring-1 focus:ring-amber-500"
+          >
+            <option value="">அனைத்து வகுப்புகள் (All Standards)</option>
+            {syllabusHierarchy.classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title_ta}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={termFilter}
+            disabled={!classStd}
+            onChange={(e) => {
+              setTermFilter(e.target.value);
+              setUnitFilter('');
+              setLessonFilter('');
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-300 focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:opacity-40"
+          >
+            <option value="">அனைத்து பருவங்கள் (All Terms)</option>
+            {syllabusHierarchy.terms
+              .filter((tNode) => !classStd || tNode.parent_id === classStd)
+              .map((tNode) => (
+                <option key={tNode.id} value={tNode.id}>
+                  {tNode.title_ta}
+                </option>
+              ))}
+          </select>
+
+          <select
+            value={unitFilter}
+            disabled={!termFilter}
+            onChange={(e) => {
+              setUnitFilter(e.target.value);
+              setLessonFilter('');
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-300 focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:opacity-40"
+          >
+            <option value="">அனைத்து இயல்கள் (All Iyals)</option>
+            {syllabusHierarchy.units
+              .filter((u) => !termFilter || u.parent_id === termFilter)
+              .map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.title_ta}
+                </option>
+              ))}
+          </select>
+
+          <select
+            value={lessonFilter}
+            disabled={!unitFilter}
+            onChange={(e) => {
+              setLessonFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-300 focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:opacity-40"
+          >
+            <option value="">அனைத்து பாடங்கள் (All Lessons)</option>
+            {syllabusHierarchy.lessons
+              .filter((l) => !unitFilter || l.parent_id === unitFilter)
+              .map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.title_ta}
+                </option>
+              ))}
+          </select>
         </div>
       </div>
 

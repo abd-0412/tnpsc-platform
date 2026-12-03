@@ -52,12 +52,33 @@ export default function LearnerTestsPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchTests = async () => {
-    setLoading(true);
+    let hasCache = false;
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('tnpsc_tests_list_v1');
+        if (cached) {
+          setTests(JSON.parse(cached));
+          setLoading(false);
+          hasCache = true;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (!hasCache) setLoading(true);
     try {
       const res = await fetch('/api/learner/tests');
       const data = await res.json();
       if (res.ok) {
-        setTests(data.tests || []);
+        const list = data.tests || [];
+        setTests(list);
+        if (typeof window !== 'undefined') {
+          try {
+            sessionStorage.setItem('tnpsc_tests_list_v1', JSON.stringify(list));
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
       }
     } catch (err) {
       console.error('Failed to load tests:', err);
@@ -152,8 +173,9 @@ export default function LearnerTestsPage() {
         <div className="flex items-center space-x-1.5 overflow-x-auto scrollbar-none max-w-full pb-1 sm:pb-0 w-full sm:w-auto">
           {[
             { id: 'all', ta: 'அனைத்து தேர்வுகள்', en: 'All Papers' },
-            { id: 'pyq', ta: '⭐ முந்தைய ஆண்டு வினாக்கள் (PYQ)', en: '⭐ PYQ Papers' },
+            { id: 'chapter_quiz', ta: 'பாடத் தேர்வுகள் (Lessons)', en: 'Lesson Quizzes' },
             { id: 'unit_quiz', ta: 'அலகுத் தேர்வுகள்', en: 'Unit Quizzes' },
+            { id: 'pyq', ta: '⭐ முந்தைய ஆண்டு வினாக்கள் (PYQ)', en: '⭐ PYQ Papers' },
             { id: 'full_mock', ta: 'முழு மாதிரித் தேர்வு', en: 'Full Mocks' },
             { id: 'part_test', ta: 'பகுதித் தேர்வுகள்', en: 'Part Tests' },
           ].map((cat) => (
@@ -275,6 +297,7 @@ export default function LearnerTestsPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <Link
                       href={`/learner/tests/${test.id}/print`}
+                      prefetch={false}
                       target="_blank"
                       title={t('வினாத்தாளை அச்சிடு', 'Print Question Paper')}
                       className="h-9 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-slate-300 hover:text-white border border-slate-700/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition text-center min-w-0"
@@ -284,6 +307,7 @@ export default function LearnerTestsPage() {
                     </Link>
                     <Link
                       href={`/learner/tests/${test.id}/omr-sync`}
+                      prefetch={false}
                       title={t('OMR விடை உள்ளீடு', 'Key-in OMR Sheet')}
                       className="h-9 px-2 rounded-xl bg-pink-950/40 hover:bg-pink-900/50 text-pink-300 hover:text-pink-200 border border-pink-700/50 text-xs font-semibold flex items-center justify-center gap-1.5 transition text-center min-w-0"
                     >
@@ -297,6 +321,7 @@ export default function LearnerTestsPage() {
                     {test.user_status === 'in_progress' ? (
                       <Link
                         href={`/learner/tests/${test.active_attempt_id}`}
+                        prefetch={false}
                         className="w-full h-10 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-bold rounded-xl shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5 fill-current shrink-0" />

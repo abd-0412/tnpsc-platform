@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -43,8 +43,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [lang, setLang] = useState<'ta' | 'en'>('ta');
-  const [roleChecking, setRoleChecking] = useState(true);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const mainContentRef = useRef<HTMLElement>(null);
 
   // Auto-scroll main content area to top on route change
@@ -54,11 +53,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, [pathname]);
 
+  // Non-blocking background role check (middleware already enforces role server-side)
   useEffect(() => {
+    const cachedRole = typeof window !== 'undefined' ? sessionStorage.getItem('tnpsc_verified_role') : null;
+    if (cachedRole === 'admin') return;
+
     async function checkRole() {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
+          sessionStorage.removeItem('tnpsc_verified_role');
           router.replace('/login');
           return;
         }
@@ -70,14 +74,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           .single();
 
         if (profile?.role !== 'admin') {
-          // Learners cannot access admin portal
+          sessionStorage.setItem('tnpsc_verified_role', 'learner');
           router.replace('/learner');
           return;
         }
+        sessionStorage.setItem('tnpsc_verified_role', 'admin');
       } catch (err) {
         console.error('Role verification failed:', err);
-      } finally {
-        setRoleChecking(false);
       }
     }
 
@@ -85,17 +88,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [router, supabase]);
 
   const handleLogout = async () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('tnpsc_verified_role');
+    }
     await supabase.auth.signOut();
     window.location.href = '/login';
   };
-
-  if (roleChecking) {
-    return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
 
   return (
     <div className="h-screen h-[100dvh] w-full overflow-hidden bg-slate-900 text-slate-100 flex flex-col md:flex-row">
