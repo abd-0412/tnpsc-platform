@@ -16,17 +16,27 @@ const notoSansTamil = Noto_Sans_Tamil({
 });
 
 export const metadata: Metadata = {
-  title: 'TNPSC Practice Platform | தமிழ்நாடு அரசுப் பணியாளர் தேர்வு தளம்',
+  title: 'TNPSC Smart Prep | தமிழ்நாடு அரசுப் பணியாளர் தேர்வு தளம்',
   description: 'Private Bilingual Examination Preparation System for TNPSC Group 4, Group 2 & Group 2A',
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'TNPSC Prep',
+  },
   icons: {
-    icon: '/favicon.ico',
-    apple: '/favicon.ico',
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
   },
 };
 
 export const viewport = {
-  themeColor: '#4f46e5',
+  themeColor: '#0f1230',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,

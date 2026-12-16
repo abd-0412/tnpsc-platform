@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { syncOfflineSubmissionsToServer, getPendingSubmissions } from '@/lib/offline-storage';
+import PWASplashScreen from '@/components/pwa/PWASplashScreen';
 
 interface PWAContextType {
   isOnline: boolean;
@@ -162,6 +163,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
         lastSyncTime,
       }}
     >
+      <PWASplashScreen />
       {children}
     </PWAContext.Provider>
   );

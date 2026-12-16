@@ -6,26 +6,39 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#020617",
-  "theme_color": "#0f172a",
+  "background_color": "#070a19",
+  "theme_color": "#0f1230",
   "categories": ["education", "productivity"],
   "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icons/icon-192.svg",
       "sizes": "192x192",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512.svg",
       "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -34,21 +47,21 @@
       "short_name": "Practice",
       "description": "Immediate Practice with Explanations",
       "url": "/learner/practice",
-      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Revision Capsules",
-      "short_name": "Capsules",
-      "description": "High-Yield 3D Flashcards & Summaries",
-      "url": "/learner/capsules",
-      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192" }]
+      "name": "Mock Tests",
+      "short_name": "Tests",
+      "description": "Timed TNPSC OMR Mock Exams",
+      "url": "/learner/tests",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Offline Centre",
-      "short_name": "Offline",
-      "description": "Downloaded Tests & Offline Papers",
-      "url": "/learner/offline",
-      "icons": [{ "src": "/icons/icon-192.svg", "sizes": "192x192" }]
+      "name": "Mistake Vault",
+      "short_name": "Mistakes",
+      "description": "Spaced Repetition Mistake Review",
+      "url": "/learner/mistake-vault",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

@@ -1,32 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
-  <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4f46e5" />
-      <stop offset="50%" stop-color="#312e81" />
-      <stop offset="100%" stop-color="#0f172a" />
-    </linearGradient>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fbbf24" />
-      <stop offset="100%" stop-color="#f59e0b" />
-    </linearGradient>
-  </defs>
-  <!-- Background Rounded Rect -->
-  <rect width="192" height="192" rx="42" fill="url(#bgGrad)" />
-  <rect x="2" y="2" width="188" height="188" rx="40" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2" />
-  
-  <!-- Emblem Center -->
-  <g transform="translate(96, 88)">
-    <!-- Temple Gopuram / Achievement Shield Silhouette -->
-    <path d="M-40,30 L-32,-20 L-20,-45 L-6,-58 L0,-62 L6,-58 L20,-45 L32,-20 L40,30 Z" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-linejoin="round" />
-    
-    <!-- Open Book Base -->
-    <path d="M-46,36 C-24,30 -6,34 0,40 C6,34 24,30 46,36 L46,14 C24,8 6,12 0,18 C-6,12 -24,8 -46,14 Z" fill="url(#goldGrad)" opacity="0.9" />
-    
-    <!-- Star of Excellence at top -->
-    <polygon points="0,-48 3.5,-38 14,-38 5.5,-31 8.5,-21 0,-27 -8.5,-21 -5.5,-31 -14,-38 -3.5,-38" fill="#fbbf24" />
-    
-    <!-- TNPSC Monogram -->
-    <text x="0" y="70" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="2">TNPSC</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="192" height="192">
+  <!-- Deep Royal Indigo Background -->
+  <rect width="192" height="192" rx="112" fill="#0f1230"/>
+  <!-- Subtle Inner Glow Rings -->
+  <circle cx="256" cy="238" r="172" fill="#1b1f4b" stroke="#fbbf24" stroke-opacity="0.35" stroke-width="4"/>
+  <circle cx="256" cy="238" r="144" fill="#13173b" stroke="#818cf8" stroke-opacity="0.45" stroke-width="3"/>
+  <!-- Gold Crest / Shield -->
+  <path d="M256 102 L348 140 V224 C348 288 308 334 256 360 C204 334 164 288 164 224 V140 Z"
+        fill="#0b0f26" stroke="#fbbf24" stroke-width="9" stroke-linejoin="round"/>
+  <!-- Inner Open Book Mark -->
+  <path d="M256 184 V302" stroke="#fbbf24" stroke-width="7" stroke-linecap="round"/>
+  <path d="M256 202 C234 190 206 190 192 200 V284 C208 274 234 274 256 286 C278 274 304 274 320 284 V200 C306 190 278 190 256 202 Z"
+        fill="#4f46e5" fill-opacity="0.45" stroke="#ffffff" stroke-width="6.5" stroke-linejoin="round"/>
+  <!-- Top Rising Gold Star -->
+  <polygon points="256,128 263,146 282,146 267,157 273,175 256,164 239,175 245,157 230,146 249,146"
+           fill="#fbbf24"/>
+  <!-- Crisp Brand Wordmark -->
+  <text x="256" y="428" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif"
+        font-size="50" font-weight="900" letter-spacing="5" fill="#ffffff">TNPSC</text>
+  <rect x="196" y="444" width="120" height="6" rx="3" fill="#fbbf24"/>
 </svg>
-
