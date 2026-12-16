@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
     const kind = searchParams.get('kind') || 'all';
     const nodeId = searchParams.get('nodeId') || '';
     const pyqOnly = searchParams.get('pyqOnly') === 'true';
+    const smartMode = searchParams.get('smartMode') || 'all'; // 'all' | 'unseen' | 'wrong'
     const limitParam = searchParams.get('limit');
     let limit = nodeId ? 200 : 50;
     if (limitParam && limitParam !== 'all') {
@@ -80,16 +81,50 @@ export async function GET(request: NextRequest) {
       query = query.or(orFilter);
     }
 
-    query = query.order('id', { ascending: true }).limit(limit);
+    // Fetch user's saved mistake_vault question IDs (used for both 'wrong' filter and bookmark state)
+    const { data: userMistakes } = await supabase
+      .from('mistake_vault')
+      .select('question_id, is_resolved')
+      .eq('user_id', user.id);
 
-    let { data: questions, error } = await query;
+    const savedVaultSet = new Set(userMistakes?.map((m) => m.question_id) || []);
+    const unresolvedWrongIds = (userMistakes || [])
+      .filter((m) => !m.is_resolved)
+      .map((m) => m.question_id);
+
+    if (smartMode === 'wrong') {
+      if (unresolvedWrongIds.length === 0) {
+        return NextResponse.json({
+          questions: [],
+          total: 0,
+          filters: { subject, class: classStd, difficulty, nodeId, smartMode },
+        });
+      }
+      query = query.in('id', unresolvedWrongIds.slice(0, 150));
+    }
+
+    let seenQuestionSet: Set<string> | null = null;
+    if (smartMode === 'unseen') {
+      const { data: seenRows } = await supabase
+        .from('test_attempt_items')
+        .select('question_id')
+        .eq('user_id', user.id)
+        .eq('is_answered', true);
+      seenQuestionSet = new Set((seenRows || []).map((r) => r.question_id));
+    }
+
+    const fetchLimit = smartMode === 'unseen' ? Math.min(500, limit * 3) : limit;
+    query = query.order('id', { ascending: true }).limit(fetchLimit);
+
+    const { data: initialQuestions, error } = await query;
+    let questions = initialQuestions;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     // Resilience Fallback: If 0 questions returned for a specific lesson node, discover questions from the parent Iyal/Unit
-    if ((!questions || questions.length === 0) && nodeId) {
+    if ((!questions || questions.length === 0) && nodeId && smartMode !== 'wrong') {
       const ancestry = await resolveSyllabusAncestry(supabase, nodeId);
       if (ancestry.unitId) {
         let fallbackQuery = supabase
@@ -106,7 +141,7 @@ export async function GET(request: NextRequest) {
           fallbackQuery = fallbackQuery.eq('kind', kind);
         }
 
-        fallbackQuery = fallbackQuery.order('id', { ascending: true }).limit(limit);
+        fallbackQuery = fallbackQuery.order('id', { ascending: true }).limit(fetchLimit);
         const { data: fallbackQuestions } = await fallbackQuery;
         if (fallbackQuestions && fallbackQuestions.length > 0) {
           questions = fallbackQuestions;
@@ -114,13 +149,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Fetch user's saved mistake_vault question IDs to display bookmark state
-    const { data: userMistakes } = await supabase
-      .from('mistake_vault')
-      .select('question_id')
-      .eq('user_id', user.id);
-
-    const savedVaultSet = new Set(userMistakes?.map((m) => m.question_id) || []);
+    if (seenQuestionSet && questions) {
+      questions = questions.filter((q) => !seenQuestionSet!.has(q.id)).slice(0, limit);
+    }
 
     const questionsWithVaultStatus = (questions || []).map((q) => ({
       ...q,
@@ -135,6 +166,7 @@ export async function GET(request: NextRequest) {
         class: classStd,
         difficulty,
         nodeId,
+        smartMode,
       },
     });
   } catch (err: any) {

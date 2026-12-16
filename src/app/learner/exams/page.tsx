@@ -612,7 +612,7 @@ export default function LearnerExamsPage() {
                       </div>
                       {(item.noteTa || item.noteEn) && (
                         <div className="text-[10px] text-amber-400/90 mt-1 italic">
-                          ℹ️ {lang === 'en' ? item.noteEn || item.noteTa : item.noteTa}
+                          {lang === 'en' ? item.noteEn || item.noteTa : item.noteTa}
                         </div>
                       )}
                     </td>

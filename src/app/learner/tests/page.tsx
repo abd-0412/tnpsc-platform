@@ -112,6 +112,27 @@ export default function LearnerTestsPage() {
     }
   };
 
+  const handleStartBlueprintMock = async () => {
+    setStartingId('blueprint_group_4');
+    try {
+      const res = await fetch('/api/learner/tests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blueprint_mode: 'group_4_full' }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to generate blueprint mock');
+      }
+
+      router.push(`/learner/tests/${data.attempt_id}`);
+    } catch (err: any) {
+      alert(err.message || 'Error starting Group 4 blueprint mock');
+      setStartingId(null);
+    }
+  };
+
   const filteredTests = tests.filter((t) => {
     const matchesCategory =
       categoryFilter === 'all'
@@ -149,35 +170,69 @@ export default function LearnerTestsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           <Link
             href="/learner/tests/omr-sheet"
             target="_blank"
-            className="flex-1 sm:flex-none inline-flex items-center justify-center space-x-2 px-3.5 py-2.5 bg-gradient-to-r from-pink-950/80 to-purple-950/80 hover:from-pink-900/80 hover:to-purple-900/80 text-pink-300 text-xs font-bold rounded-xl border border-pink-600/40 transition shadow-sm"
+            className="inline-flex items-center justify-center space-x-1.5 px-3 py-2.5 bg-gradient-to-r from-pink-950/80 to-purple-950/80 hover:from-pink-900/80 hover:to-purple-900/80 text-pink-300 text-[11px] sm:text-xs font-bold rounded-xl border border-pink-600/40 transition shadow-sm active:scale-[0.98]"
           >
-            <FileSpreadsheet className="w-4 h-4 text-pink-400 shrink-0" />
-            <span>{t('Pink OMR Sheet (A4 PDF)', 'Pink OMR Sheet (PDF)')}</span>
+            <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-400 shrink-0" />
+            <span className="truncate">{t('Pink OMR Sheet', 'Pink OMR (PDF)')}</span>
           </Link>
           <Link
             href="/learner/syllabus"
-            className="flex-1 sm:flex-none inline-flex items-center justify-center space-x-2 px-3.5 py-2.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition"
+            className="inline-flex items-center justify-center space-x-1.5 px-3 py-2.5 bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-[11px] sm:text-xs font-semibold rounded-xl border border-slate-700 transition active:scale-[0.98]"
           >
-            <BookOpen className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{t('பாடத்திட்டம் பார்', 'Syllabus Explorer')}</span>
+            <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">{t('பாடத்திட்டம்', 'Syllabus')}</span>
           </Link>
         </div>
       </div>
 
+      {/* Exact TNPSC Group 4 Blueprint Launcher */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-purple-950/60 border border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 uppercase tracking-wider">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <span>{t('அதிகாரப்பூர்வ TNPSC தேர்வு அமைப்பு', 'Official TNPSC Blueprint')}</span>
+          </div>
+          <h2 className="text-base sm:text-lg font-extrabold text-white font-tamil">
+            {t(
+              'குரூப் 4 முழு மாதிரித் தேர்வு (100 தமிழ் + 75 GS + 25 கணிதம்)',
+              'Group 4 Full Blueprint Mock (100 Tamil + 75 GS + 25 Aptitude)'
+            )}
+          </h2>
+          <p className="text-xs text-slate-400 font-tamil">
+            {t(
+              'உங்கள் வினா வங்கியிலிருந்து 40% தமிழ் தகுதித் தேர்வு விதியுடன் உடனடியாகத் தேர்வு உருவாக்கப்படும்.',
+              'Auto-assembles a fresh mock from your published bank with the 40% Tamil Eligibility Gate.'
+            )}
+          </p>
+        </div>
+        <button
+          onClick={handleStartBlueprintMock}
+          disabled={startingId === 'blueprint_group_4'}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 transition active:scale-[0.98] cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          {startingId === 'blueprint_group_4' ? (
+            <RefreshCw className="w-4 h-4 animate-spin" />
+          ) : (
+            <Play className="w-4 h-4 fill-white" />
+          )}
+          <span>{t('உடனே தொடங்கு', 'Start Blueprint Mock')}</span>
+        </button>
+      </div>
+
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-800">
-        <div className="flex items-center space-x-1.5 overflow-x-auto scrollbar-none max-w-full pb-1 sm:pb-0 w-full sm:w-auto">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 bg-slate-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-800">
+        <div className="flex items-center space-x-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] max-w-full w-full sm:w-auto">
           {[
             { id: 'all', ta: 'அனைத்து தேர்வுகள்', en: 'All Papers' },
-            { id: 'chapter_quiz', ta: 'பாடத் தேர்வுகள் (Lessons)', en: 'Lesson Quizzes' },
-            { id: 'unit_quiz', ta: 'அலகுத் தேர்வுகள்', en: 'Unit Quizzes' },
-            { id: 'pyq', ta: '⭐ முந்தைய ஆண்டு வினாக்கள் (PYQ)', en: '⭐ PYQ Papers' },
-            { id: 'full_mock', ta: 'முழு மாதிரித் தேர்வு', en: 'Full Mocks' },
-            { id: 'part_test', ta: 'பகுதித் தேர்வுகள்', en: 'Part Tests' },
+            { id: 'chapter_quiz', ta: 'பாடத் தேர்வுகள்', en: 'Lessons' },
+            { id: 'unit_quiz', ta: 'அலகுத் தேர்வுகள்', en: 'Units' },
+            { id: 'pyq', ta: 'முந்தைய ஆண்டு (PYQ)', en: 'PYQ Papers' },
+            { id: 'full_mock', ta: 'முழு மாதிரி', en: 'Full Mocks' },
+            { id: 'part_test', ta: 'பகுதித் தேர்வு', en: 'Part Tests' },
           ].map((cat) => (
             <button
               key={cat.id}
@@ -227,7 +282,7 @@ export default function LearnerTestsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
           {filteredTests.map((test) => {
             const isStarting = startingId === test.id;
             const primaryTitle = lang === 'en' ? (test.title_en || test.title_ta) : test.title_ta;

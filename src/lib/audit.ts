@@ -3,7 +3,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 export interface AuditLogEntry {
   userId?: string | null;
   action: string;
-  entityType: 'question' | 'test_template' | 'syllabus' | 'user' | 'import_batch';
+  entityType: 'question' | 'test_template' | 'syllabus' | 'user' | 'import_batch' | 'pyq_paper';
   entityId: string;
   details?: Record<string, any>;
 }

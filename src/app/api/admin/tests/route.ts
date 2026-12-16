@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Resolve multi-exam mapping
-    let resolvedExamScope = exam_scope === 'all_groups' ? 'all_groups' : 'selected';
+    const resolvedExamScope = exam_scope === 'all_groups' ? 'all_groups' : 'selected';
     let resolvedExamIds = Array.isArray(exam_ids) && exam_ids.length > 0 ? exam_ids : (exam_id ? [exam_id] : ['group_4']);
     
     // If all_groups, fetch all active exam IDs from DB

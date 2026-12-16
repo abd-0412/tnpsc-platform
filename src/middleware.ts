@@ -1,7 +1,88 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+const MW_CACHE_COOKIE = 'tnpsc_mw_ctx';
+const MW_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+
+async function signPayload(payloadB64: string, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payloadB64));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyCachedCtx(
+  cookieVal: string | undefined,
+  secret: string
+): Promise<{ uid: string; role: string; active: boolean } | null> {
+  if (!cookieVal) return null;
+  const parts = cookieVal.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigHex] = parts;
+  try {
+    const expected = await signPayload(payloadB64, secret);
+    if (sigHex !== expected) return null;
+    const json = JSON.parse(atob(payloadB64));
+    if (!json || typeof json.exp !== 'number' || Date.now() > json.exp) return null;
+    return { uid: json.uid, role: json.role, active: Boolean(json.active) };
+  } catch {
+    return null;
+  }
+}
+
 export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Public asset or auth/api endpoint
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/api') ||
+    pathname.startsWith('/auth') ||
+    pathname.includes('.')
+  ) {
+    return NextResponse.next();
+  }
+
+  const secret = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'tnpsc-mw-fallback-secret';
+  const hasSbAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
+
+  // Fast path: if user is on /learner or /admin and has a valid short-lived signed role cookie + sb auth cookie,
+  // skip the ~600ms Supabase Auth + profiles DB round-trip completely!
+  if (hasSbAuthCookie && pathname !== '/login' && pathname !== '/inactive') {
+    const cached = await verifyCachedCtx(request.cookies.get(MW_CACHE_COOKIE)?.value, secret);
+    if (cached) {
+      if (!cached.active) {
+        const url = request.nextUrl.clone();
+        url.pathname = '/inactive';
+        return NextResponse.redirect(url);
+      }
+      if (pathname.startsWith('/admin') && cached.role !== 'admin') {
+        const url = request.nextUrl.clone();
+        url.pathname = '/learner';
+        return NextResponse.redirect(url);
+      }
+      if (pathname.startsWith('/learner') && cached.role === 'admin') {
+        const url = request.nextUrl.clone();
+        url.pathname = '/admin';
+        return NextResponse.redirect(url);
+      }
+      if (pathname === '/') {
+        const url = request.nextUrl.clone();
+        url.pathname = cached.role === 'admin' ? '/admin' : '/learner';
+        return NextResponse.redirect(url);
+      }
+      return NextResponse.next();
+    }
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -32,18 +113,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-
-  // Public asset or auth endpoint
-  if (
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/api') ||
-    pathname.startsWith('/auth') ||
-    pathname.includes('.')
-  ) {
-    return supabaseResponse;
-  }
-
   // Helper to ensure refreshed auth cookies are preserved across redirects
   const createRedirect = (targetUrl: URL) => {
     const redirectRes = NextResponse.redirect(targetUrl);
@@ -59,8 +128,11 @@ export async function middleware(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('redirectTo', pathname);
-      return createRedirect(url);
+      const res = createRedirect(url);
+      res.cookies.delete(MW_CACHE_COOKIE);
+      return res;
     }
+    supabaseResponse.cookies.delete(MW_CACHE_COOKIE);
     return supabaseResponse;
   }
 
@@ -71,41 +143,46 @@ export async function middleware(request: NextRequest) {
     .eq('id', user.id)
     .single();
 
+  const role = profile?.role || 'learner';
+  const active = profile ? Boolean(profile.is_active) : true;
+
+  // Cache verified role/active state in short-lived signed HttpOnly cookie
+  const payloadB64 = btoa(
+    JSON.stringify({ uid: user.id, role, active, exp: Date.now() + MW_CACHE_TTL_MS })
+  );
+  const sigHex = await signPayload(payloadB64, secret);
+  supabaseResponse.cookies.set(MW_CACHE_COOKIE, `${payloadB64}.${sigHex}`, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 180,
+  });
+
   // If account is inactive
-  if (profile && !profile.is_active && pathname !== '/inactive') {
+  if (!active && pathname !== '/inactive') {
     const url = request.nextUrl.clone();
     url.pathname = '/inactive';
     return createRedirect(url);
   }
 
-  // Strict Role Isolation:
-  // 1. Protect Admin routes from learners (Learner can NEVER access /admin)
-  if (pathname.startsWith('/admin')) {
-    if (profile?.role !== 'admin') {
-      const url = request.nextUrl.clone();
-      url.pathname = '/learner';
-      return createRedirect(url);
-    }
+  // Strict Role Isolation
+  if (pathname.startsWith('/admin') && role !== 'admin') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/learner';
+    return createRedirect(url);
   }
 
-  // 2. Protect Learner routes from admins (Admin can NEVER access /learner)
-  if (pathname.startsWith('/learner')) {
-    if (profile?.role === 'admin') {
-      const url = request.nextUrl.clone();
-      url.pathname = '/admin';
-      return createRedirect(url);
-    }
+  if (pathname.startsWith('/learner') && role === 'admin') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/admin';
+    return createRedirect(url);
   }
 
   // Redirect from login or root when already authenticated
   if (pathname === '/login' || pathname === '/') {
     const url = request.nextUrl.clone();
-    url.search = ''; // Strip any lingering search params like redirectTo
-    if (profile?.role === 'admin') {
-      url.pathname = '/admin';
-    } else {
-      url.pathname = '/learner';
-    }
+    url.search = '';
+    url.pathname = role === 'admin' ? '/admin' : '/learner';
     return createRedirect(url);
   }
 
@@ -117,4 +194,3 @@ export const config = {
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
-

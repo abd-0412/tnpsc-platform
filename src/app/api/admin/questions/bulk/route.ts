@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
 
     // Fetch target questions (chunks of 1000 if needed)
-    let existingQuestions: any[] = [];
+    const existingQuestions: any[] = [];
     const chunkSize = 1000;
     for (let i = 0; i < resolvedQuestionIds.length; i += chunkSize) {
       const chunk = resolvedQuestionIds.slice(i, i + chunkSize);
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
     const failedRecords: Array<{ id: string; reason: string }> = [];
 
     // Permanent Deletion check: Verify foreign keys in test_attempt_items
-    let protectedIdsSet = new Set<string>();
+    const protectedIdsSet = new Set<string>();
     if (action === 'permanent_delete') {
       for (let i = 0; i < resolvedQuestionIds.length; i += chunkSize) {
         const chunk = resolvedQuestionIds.slice(i, i + chunkSize);

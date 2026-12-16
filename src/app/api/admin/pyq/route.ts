@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
 
     // 2. Fetch assigned question counts for each paper
     const paperIds = (papers || []).map((p) => p.id);
-    let questionCountsMap: Record<string, number> = {};
+    const questionCountsMap: Record<string, number> = {};
 
     if (paperIds.length > 0) {
       const { data: qCounts, error: countErr } = await supabase

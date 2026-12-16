@@ -140,7 +140,7 @@ export async function POST(
       .limit(1)
       .maybeSingle();
 
-    let currentOrder = maxOrderRow?.sequence_order || 0;
+    const currentOrder = maxOrderRow?.sequence_order || 0;
 
     // ------------------------------------------------------------------------
     // METHOD A: Add Existing Questions from Question Bank

@@ -7,46 +7,93 @@ import { createClient } from '@/lib/supabase/client';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import {
   Home,
-  Award,
-  Layers,
   Sparkles,
   FileCheck2,
-  Clock,
-  BarChart3,
   Flame,
-  CheckSquare,
   Settings,
   LogOut,
-  Menu,
-  X,
   ChevronRight,
   BookOpen,
   Languages,
-  Zap,
-  WifiOff
 } from 'lucide-react';
 import { PWAProvider } from '@/components/pwa/PWAProvider';
 import OfflineSyncBanner from '@/components/learner/OfflineSyncBanner';
 
-const LEARNER_NAV = [
-  { href: '/learner', labelEn: 'Dashboard', labelTa: 'முகப்பு', icon: Home },
-  { href: '/learner/exams', labelEn: 'Examinations', labelTa: 'தேர்வுகள்', icon: Award },
-  { href: '/learner/syllabus', labelEn: 'Syllabus Explorer', labelTa: 'பாடத்திட்டம்', icon: Layers },
-  { href: '/learner/practice', labelEn: 'Practice Centre', labelTa: 'பயிற்சி மையம்', icon: Sparkles },
-  { href: '/learner/tests', labelEn: 'Test Centre', labelTa: 'மாதிரி தேர்வுகள்', icon: FileCheck2 },
-  { href: '/learner/capsules', labelEn: 'Revision Capsules', labelTa: 'விரைவு திருப்புதல்', icon: Zap },
-  { href: '/learner/offline', labelEn: 'Offline Centre', labelTa: 'ஆஃப்லைன் மையம்', icon: WifiOff },
-  { href: '/learner/history', labelEn: 'Test History', labelTa: 'தேர்வு வரலாறு', icon: Clock },
-  { href: '/learner/analytics', labelEn: 'Performance Analytics', labelTa: 'செயல்திறன் ஆய்வு', icon: BarChart3 },
-  { href: '/learner/mistake-vault', labelEn: 'Mistake Vault', labelTa: 'தவறு திருத்த பெட்டகம்', icon: Flame },
-  { href: '/learner/tracker', labelEn: 'Targets & Streaks', labelTa: 'இலக்கு & Streak', icon: CheckSquare },
-  { href: '/learner/settings', labelEn: 'Profile & Settings', labelTa: 'அமைப்புகள்', icon: Settings },
+interface NavSubTab {
+  href: string;
+  labelEn: string;
+  labelTa: string;
+}
+
+interface NavItem {
+  href: string;
+  labelEn: string;
+  labelTa: string;
+  icon: any;
+  matchPrefixes: string[];
+  subTabs?: NavSubTab[];
+}
+
+const LEARNER_NAV: NavItem[] = [
+  {
+    href: '/learner',
+    labelEn: 'Home',
+    labelTa: 'முகப்பு',
+    icon: Home,
+    matchPrefixes: ['/learner/tracker'],
+  },
+  {
+    href: '/learner/practice',
+    labelEn: 'Study & Practice',
+    labelTa: 'பயிற்சி & பாடம்',
+    icon: Sparkles,
+    matchPrefixes: ['/learner/practice', '/learner/drills', '/learner/syllabus', '/learner/capsules'],
+    subTabs: [
+      { href: '/learner/practice', labelEn: 'Practice', labelTa: 'பயிற்சி' },
+      { href: '/learner/drills', labelEn: 'Drills', labelTa: 'வேகம்' },
+      { href: '/learner/syllabus', labelEn: 'Syllabus', labelTa: 'பாடத்திட்டம்' },
+      { href: '/learner/capsules', labelEn: 'Capsules', labelTa: 'சுருக்கம்' },
+    ],
+  },
+  {
+    href: '/learner/tests',
+    labelEn: 'Mock Tests',
+    labelTa: 'மாதிரித் தேர்வுகள்',
+    icon: FileCheck2,
+    matchPrefixes: ['/learner/tests', '/learner/history', '/learner/offline'],
+    subTabs: [
+      { href: '/learner/tests', labelEn: 'Tests', labelTa: 'தேர்வுகள்' },
+      { href: '/learner/history', labelEn: 'History', labelTa: 'வரலாறு' },
+      { href: '/learner/offline', labelEn: 'Offline', labelTa: 'ஆஃப்லைன்' },
+    ],
+  },
+  {
+    href: '/learner/mistake-vault',
+    labelEn: 'Mistakes & Analytics',
+    labelTa: 'தவறுகள் & ஆய்வு',
+    icon: Flame,
+    matchPrefixes: ['/learner/mistake-vault', '/learner/analytics'],
+    subTabs: [
+      { href: '/learner/mistake-vault', labelEn: 'Mistake Vault', labelTa: 'தவறு பெட்டகம்' },
+      { href: '/learner/analytics', labelEn: 'Analytics', labelTa: 'செயல்திறன் ஆய்வு' },
+    ],
+  },
+  {
+    href: '/learner/settings',
+    labelEn: 'Settings',
+    labelTa: 'அமைப்புகள்',
+    icon: Settings,
+    matchPrefixes: ['/learner/settings', '/learner/exams'],
+    subTabs: [
+      { href: '/learner/settings', labelEn: 'Preferences', labelTa: 'அமைப்புகள்' },
+      { href: '/learner/exams', labelEn: 'Target Exam', labelTa: 'தேர்வு இலக்கு' },
+    ],
+  },
 ];
 
 function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { lang, toggleLang, t } = useLanguage();
   const supabase = useMemo(() => createClient(), []);
   const mainContentRef = useRef<HTMLElement>(null);
@@ -97,8 +144,15 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
       sessionStorage.removeItem('tnpsc_verified_role');
     }
     await supabase.auth.signOut();
-    window.location.href = '/login';
+    router.replace('/login');
+    router.refresh();
   };
+
+  const activeNavGroup = LEARNER_NAV.find((item) =>
+    item.href === '/learner'
+      ? pathname === '/learner' || item.matchPrefixes.some((p) => pathname.startsWith(p))
+      : item.matchPrefixes.some((p) => pathname.startsWith(p))
+  );
 
   // Check if current route is an immersive full-screen view (e.g. Live Test Player, Print view, OMR Sheet)
   // These views require distraction-free 100vw x 100vh viewport without sidebar or outer layout padding
@@ -118,45 +172,36 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="h-screen h-[100dvh] w-full overflow-hidden bg-slate-950 text-slate-100 flex flex-col md:flex-row">
-      {/* Mobile Top Bar */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-slate-900 border-b border-slate-800 shrink-0 z-30">
+      {/* Mobile Top Bar (Slim: Brand + Language + Sign Out) */}
+      <header className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/95 backdrop-blur border-b border-slate-800 shrink-0 z-30">
         <div className="flex items-center space-x-2">
-          <BookOpen className="w-5 h-5 text-indigo-400" />
-          <span className="font-bold text-sm tracking-wide">
-            {t('மாணவர் தளம்', 'Learner Portal')}
+          <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-400">
+            <BookOpen className="w-4 h-4" />
+          </div>
+          <span className="font-bold text-sm tracking-wide text-white">
+            {t('TNPSC Prep', 'TNPSC Prep')}
           </span>
         </div>
         <div className="flex items-center space-x-2">
           <button
             onClick={toggleLang}
-            className="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1"
+            className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 cursor-pointer"
           >
             <Languages className="w-3.5 h-3.5 text-indigo-400" />
             <span>{lang === 'ta' ? 'English' : 'தமிழ்'}</span>
           </button>
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            onClick={handleLogout}
+            title={t('வெளியேறு', 'Sign Out')}
+            className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/10 border border-slate-800 cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
 
-      {/* Mobile Backdrop Overlay */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-30 md:hidden transition-opacity"
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Fixed Sidebar Navigation */}
-      <aside
-        className={`fixed top-0 left-0 bottom-0 h-screen h-[100dvh] w-64 bg-slate-900/95 backdrop-blur border-r border-slate-800 flex flex-col justify-between z-40 transition-transform duration-200 ease-in-out ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
-      >
+      {/* Desktop Fixed Sidebar Navigation */}
+      <aside className="hidden md:flex fixed top-0 left-0 bottom-0 h-screen h-[100dvh] w-64 bg-slate-900/95 backdrop-blur border-r border-slate-800 flex-col justify-between z-40">
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Brand header */}
           <div className="p-5 border-b border-slate-800/80 flex items-center justify-between shrink-0">
@@ -185,13 +230,15 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
           <nav className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
             {LEARNER_NAV.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href || (item.href !== '/learner' && pathname.startsWith(item.href));
+              const isActive =
+                item.href === '/learner'
+                  ? pathname === '/learner' || item.matchPrefixes.some((p) => pathname.startsWith(p))
+                  : item.matchPrefixes.some((p) => pathname.startsWith(p));
 
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
                     isActive
                       ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30'
@@ -221,14 +268,81 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Main Content Area - Independently scrollable */}
+      {/* Main Content Area - Independently scrollable, padded above mobile bottom nav */}
       <main
         ref={mainContentRef}
-        className="flex-1 min-w-0 min-h-0 md:ml-64 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-8 space-y-4"
+        className="flex-1 min-w-0 min-h-0 md:ml-64 h-full overflow-y-auto overflow-x-hidden p-3 pb-24 sm:p-5 sm:pb-24 md:p-8 md:pb-8 space-y-4"
       >
         <OfflineSyncBanner />
+        {activeNavGroup?.subTabs && (
+          <div
+            className={`grid gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 ${
+              activeNavGroup.subTabs.length === 4
+                ? 'grid-cols-4'
+                : activeNavGroup.subTabs.length === 3
+                ? 'grid-cols-3'
+                : 'grid-cols-2'
+            }`}
+          >
+            {activeNavGroup.subTabs.map((tab) => {
+              const isSubActive = pathname === tab.href || (tab.href !== '/learner/tests' && pathname.startsWith(tab.href));
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  className={`px-2 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold text-center truncate transition-all border ${
+                    isSubActive
+                      ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30'
+                      : 'bg-slate-900/80 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
+                  }`}
+                >
+                  {lang === 'ta' ? tab.labelTa : tab.labelEn}
+                </Link>
+              );
+            })}
+          </div>
+        )}
         {children}
       </main>
+
+      {/* Mobile Bottom Navigation Bar (5 Tabs) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 flex items-center justify-around">
+        {LEARNER_NAV.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            item.href === '/learner'
+              ? pathname === '/learner' || item.matchPrefixes.some((p) => pathname.startsWith(p))
+              : item.matchPrefixes.some((p) => pathname.startsWith(p));
+
+          const shortEn =
+            item.href === '/learner' ? 'Home' :
+            item.href === '/learner/practice' ? 'Study' :
+            item.href === '/learner/tests' ? 'Tests' :
+            item.href === '/learner/mistake-vault' ? 'Mistakes' : 'Settings';
+          const shortTa =
+            item.href === '/learner' ? 'முகப்பு' :
+            item.href === '/learner/practice' ? 'பயிற்சி' :
+            item.href === '/learner/tests' ? 'தேர்வு' :
+            item.href === '/learner/mistake-vault' ? 'தவறு' : 'அமைப்பு';
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl min-w-[56px] transition-all ${
+                isActive
+                  ? 'text-indigo-400 bg-indigo-500/10'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Icon className={`w-5 h-5 ${isActive ? 'text-indigo-400' : 'text-slate-400'}`} />
+              <span className="text-[10px] font-semibold truncate max-w-[64px]">
+                {lang === 'ta' ? shortTa : shortEn}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

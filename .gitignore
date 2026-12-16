@@ -42,5 +42,13 @@ yarn-error.log*
 next-env.d.ts
 
 # large media & textbook assets
+*.pdf
 /Tamil Books/
+/Social Science Books/
+/Question Bank/
+/Syllabus/
+SCERT POLITY TAMIL FULL.pdf
 data_raw_user_input.txt
+scripts/_test_compressed.pdf
+scripts/extracted_social_indexes.txt
+scripts/toc_pages_only.txt

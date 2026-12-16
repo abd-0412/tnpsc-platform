@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Fetch existing questions
-    let existingQuestions: any[] = [];
+    const existingQuestions: any[] = [];
     const chunkSize = 1000;
     for (let i = 0; i < resolvedQuestionIds.length; i += chunkSize) {
       const chunk = resolvedQuestionIds.slice(i, i + chunkSize);

@@ -138,7 +138,16 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { test_template_id, dynamic_mode, syllabus_node_id, title_ta, title_en, duration_minutes } = body;
+    const { test_template_id, dynamic_mode, syllabus_node_id, blueprint_mode, title_ta, title_en, duration_minutes } = body;
+
+    const shuffleArray = <T,>(arr: T[]): T[] => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
 
     let targetQuestions: any[] = [];
     let examId: string | null = null;
@@ -177,8 +186,8 @@ export async function POST(request: NextRequest) {
         .eq('id', syllabus_node_id)
         .single();
 
-      testTitleTa = `${node?.title_ta || 'பாடத்திட்டம்'} - மாதிரித் தேர்வு`;
-      testTitleEn = `${node?.title_en || 'Syllabus'} - Practice Test`;
+      testTitleTa = title_ta || `${node?.title_ta || 'பாடத்திட்டம்'} - மாதிரித் தேர்வு`;
+      testTitleEn = title_en || `${node?.title_en || 'Syllabus'} - Practice Test`;
 
       // Find all published questions matching syllabus including broad scopes
       const ancestry = await resolveSyllabusAncestry(supabase, syllabus_node_id);
@@ -188,6 +197,7 @@ export async function POST(request: NextRequest) {
         .from('questions')
         .select('*')
         .eq('is_archived', false)
+        .eq('workflow->>status', 'published')
         .or(orFilter)
         .order('id', { ascending: true })
         .limit(500);
@@ -241,7 +251,63 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      if (targetQuestions.length > 85) {
+        const cap = syllabus_node_id.startsWith('exam-gs') || syllabus_node_id.startsWith('ss-') ? 75 : 100;
+        targetQuestions = shuffleArray(targetQuestions).slice(0, cap);
+      }
+
       testDuration = Math.max(15, Math.ceil(targetQuestions.length * 1.5));
+      totalMarks = targetQuestions.length * 1.5;
+    } else if (blueprint_mode === 'group_4_full') {
+      // Exact TNPSC Group 4 Blueprint: 100 General Tamil + 75 General Studies + 25 Aptitude
+      examId = 'group_4';
+      testTitleTa = 'TNPSC குரூப் 4 மாதிரித் தேர்வு (100 தமிழ் + 75 GS + 25 கணிதம்)';
+      testTitleEn = 'TNPSC Group 4 Blueprint Mock (100 Tamil + 75 GS + 25 Aptitude)';
+
+      const { data: pool, error: poolError } = await supabase
+        .from('questions')
+        .select('id, kind, level, difficulty, syllabus, texts, question_data, answer, question_settings, source, tags')
+        .eq('is_archived', false)
+        .eq('workflow->>status', 'published')
+        .limit(1500);
+
+      if (poolError) {
+        return NextResponse.json({ error: poolError.message }, { status: 500 });
+      }
+
+      const tamilBucket: any[] = [];
+      const aptitudeBucket: any[] = [];
+      const gsBucket: any[] = [];
+
+      for (const q of pool || []) {
+        const subj = String(q.syllabus?.subject_id || '').toLowerCase();
+        const book = String(q.source?.book || '').toLowerCase();
+        const tags = (q.tags || []).map((t: string) => String(t).toLowerCase());
+
+        if (
+          subj.includes('tamil') ||
+          book.includes('தமிழ்') ||
+          book.includes('tamil') ||
+          tags.some((t: string) => t.includes('tamil'))
+        ) {
+          tamilBucket.push(q);
+        } else if (
+          subj.includes('aptitude') ||
+          subj.includes('math') ||
+          tags.some((t: string) => t.includes('aptitude') || t.includes('math'))
+        ) {
+          aptitudeBucket.push(q);
+        } else {
+          gsBucket.push(q);
+        }
+      }
+
+      const pickedTamil = shuffleArray(tamilBucket).slice(0, 100);
+      const pickedGs = shuffleArray(gsBucket).slice(0, 75);
+      const pickedAptitude = shuffleArray(aptitudeBucket).slice(0, 25);
+
+      targetQuestions = [...pickedTamil, ...pickedGs, ...pickedAptitude];
+      testDuration = Math.max(30, Math.round((targetQuestions.length / 200) * 180));
       totalMarks = targetQuestions.length * 1.5;
     }
 
@@ -292,6 +358,7 @@ export async function POST(request: NextRequest) {
         question_data: q.question_data,
         answer: q.answer,
         question_settings: q.question_settings,
+        syllabus: q.syllabus,
         source: q.source,
         tags: q.tags,
       },

@@ -1144,7 +1144,7 @@ export default function QuestionBankPage() {
                     </span>
                     {q.workflow?.history?.find((h: any) => h.to_status === 'rejected')?.timestamp && (
                       <span className="text-[10px] text-rose-400 font-mono">
-                        {new Date(q.workflow.history.find((h: any) => h.to_status === 'rejected').timestamp).toLocaleDateString()}
+                        {new Date(q.workflow.history.find((h: any) => h.to_status === 'rejected')!.timestamp).toLocaleDateString()}
                       </span>
                     )}
                   </div>
@@ -1361,7 +1361,7 @@ export default function QuestionBankPage() {
       {/* Rejection Modal */}
       <RejectionModal
         isOpen={rejectionModalOpen}
-        questionCount={rejectionTargetIds.length > 0 ? rejectionTargetIds.length : effectiveSelectedCount}
+        selectedCount={rejectionTargetIds.length > 0 ? rejectionTargetIds.length : effectiveSelectedCount}
         onClose={() => setRejectionModalOpen(false)}
         onConfirm={executeRejection}
         isLoading={isBulkProcessing}

@@ -34,10 +34,9 @@ export default async function LearnerDashboardPage() {
     supabase.from('exams').select('*').eq('is_active', true),
     supabase
       .from('test_attempts')
-      .select('*')
-      .eq('status', 'completed')
-      .order('completed_at', { ascending: false })
-      .limit(5),
+      .select('score, accuracy_percentage')
+      .eq('user_id', user.id)
+      .eq('status', 'completed'),
     supabase
       .from('mistake_vault')
       .select('*', { count: 'exact', head: true })
