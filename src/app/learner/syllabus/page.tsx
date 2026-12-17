@@ -101,7 +101,7 @@ export default function LearnerSyllabusExplorerPage() {
     let hasCache = false;
     if (typeof window !== 'undefined') {
       try {
-        const cached = sessionStorage.getItem('tnpsc_syllabus_tree_v3');
+        const cached = sessionStorage.getItem('tnpsc_syllabus_tree_v4');
         if (cached) {
           setNodes(JSON.parse(cached));
           setLoading(false);
@@ -125,7 +125,7 @@ export default function LearnerSyllabusExplorerPage() {
       setNodes(roots);
       if (typeof window !== 'undefined') {
         try {
-          sessionStorage.setItem('tnpsc_syllabus_tree_v3', JSON.stringify(roots));
+          sessionStorage.setItem('tnpsc_syllabus_tree_v4', JSON.stringify(roots));
         } catch {
           // Ignore storage quota errors
         }

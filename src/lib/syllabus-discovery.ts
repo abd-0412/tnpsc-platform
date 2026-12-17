@@ -137,6 +137,100 @@ const NODE_TO_SUBJECT_IDS: Record<string, string[]> = {
   'sub-aptitude': ['aptitude'],
 };
 
+// Maps 11th & 12th Tamil lesson node IDs to the slugged `lesson_id`s stored in `questions.syllabus`
+const TAMIL_11_12_LESSON_SLUG_MAP: Record<string, string[]> = {
+  'std-11-i1-l1': ['poem_yugathin_paadal'],
+  'std-11-i1-l2': ['prose_speech_and_poem'],
+  'std-11-i1-l3': ['poem_nannool_paayiram', 'supplementary_aaraam_thinai'],
+  'std-11-i1-l4': ['revision_unit_1'],
+  'std-11-i1-l5': ['grammar_first_last_letters'],
+  'std-11-i2-l1': ['prose_iyarkai_velanmai'],
+  'std-11-i2-l2': ['poem_aingurunooru', 'poem_aethilik_kuruvigal'],
+  'std-11-i2-l3': ['poem_thirumalai_murugan_pallu'],
+  'std-11-i2-l4': ['supplementary_yanai_doctor'],
+  'std-11-i2-l5': ['grammar_punarchi_vithigal'],
+  'std-11-i2-l6': ['revision_unit_2'],
+  'std-11-i3-l1': ['prose_malai_idappeyargal'],
+  'std-11-i3-l2': ['poem_kaavadichindu'],
+  'std-11-i3-l3': ['poem_kurunthogai_purananooru'],
+  'std-11-i3-l4': ['supplementary_vaadivaasal'],
+  'std-11-i3-l5': ['grammar_pagupatham', 'thirukkural_iyal3', 'unit_consolidation_pyq'],
+  'std-11-i4-l1': ['prose_thamizhaga_kalvi_varalaaru'],
+  'std-11-i4-l2': ['poem_pillaikkoodam_natrinai'],
+  'std-11-i4-l3': ['poem_tholkappiya_paayiram'],
+  'std-11-i4-l4': ['supplementary_ithazhaalar_bharathi'],
+  'std-11-i4-l5': ['grammar_padaippaakka_uthigal'],
+  'std-11-i4-l6': ['unit_consolidation_pyq'],
+  'std-11-i5-l1': ['prose_anandarangar_naatkurippu'],
+  'std-11-i5-l2': ['poem_seerapuraanam'],
+  'std-11-i5-l3': ['poetry_agananuru'],
+  'std-11-i5-l4': ['supplementary_bimbam'],
+  'std-11-i5-l5': ['grammar_paa_vagaigal', 'thirukkural_and_pyq'],
+  'std-11-i6-l1': ['prose_thanjai_periyakovil'],
+  'std-11-i6-l2': ['poetry_thiruchazhal'],
+  'std-11-i6-l3': ['poetry_athmanam_and_kutralam'],
+  'std-11-i6-l4': ['supplementary_isaitthamizhar'],
+  'std-11-i6-l5': ['grammar_vallinam_sandhi'],
+  'std-11-i6-l6': ['glossary_and_pyq'],
+  'std-11-i7-l1': ['prose_thozhar_jeeva'],
+  'std-11-i7-l2': ['poetry_puratchikkavi'],
+  'std-11-i7-l3': ['poetry_pathitrupathu'],
+  'std-11-i7-l4': ['supplementary_natakakkalai'],
+  'std-11-i7-l5': ['grammar_aakkappeyarkal'],
+  'std-11-i7-l6': ['thirukkural_unit7', 'pyq_unit7', 'glossary_unit7'],
+  'std-11-i8-l1': ['prose_tagore_letters'],
+  'std-11-i8-l2': ['poetry_manonmaniyam'],
+  'std-11-i8-l3': ['poetry_inkulab', 'poetry_muthukumar'],
+  'std-11-i8-l4': ['supplementary_narthaki_nataraj'],
+  'std-11-i8-l5': ['grammar_proofreading_symbols'],
+  'std-11-i8-l6': ['thirukkural_unit8', 'pyq_unit8', 'glossary_unit8'],
+  'std-12-i1-l1': ['thanner_ilaatha_tamil'],
+  'std-12-i1-l2': ['tamil_nadai_azhagiyal'],
+  'std-12-i1-l3': ['ilanthamizhe'],
+  'std-12-i1-l4': ['thambi_nellaiyapparukku'],
+  'std-12-i1-l5': ['tamizhaai_ezhuthuvom', 'mozhi_thiran', 'tnpsc_pyq_integration'],
+  'std-12-i2-l1': ['perumazhaikaalam'],
+  'std-12-i2-l2': ['piragoru_naal_kodai'],
+  'std-12-i2-l3': ['nedunalvaadai'],
+  'std-12-i2-l4': ['mudhal_kal'],
+  'std-12-i2-l5': ['naalvagai_poruthangal'],
+  'std-12-i2-l6': ['mozhi_thiran_u2', 'tnpsc_pyq_u2'],
+  'std-12-i3-l1': ['thamizhar_kudumba_murai'],
+  'std-12-i3-l2': ['virundhinar_illam'],
+  'std-12-i3-l3': ['kambaramayanam_u3'],
+  'std-12-i3-l4': ['urimaithaagam'],
+  'std-12-i3-l5': ['porul_mayakkam', 'thirukkural_u3', 'tnpsc_pyq_u3'],
+  'std-12-i4-l1': ['pandaiya_kaalathu_pallikkoodangal'],
+  'std-12-i4-l2': ['idaiyeedu_purananuru'],
+  'std-12-i4-l3': ['idhil_vetri_pera'],
+  'std-12-i4-l4': ['pathukaapaai_oru_payanam'],
+  'std-12-i4-l5': ['paa_iyatra_pazhagalam'],
+  'std-12-i4-l6': ['unit4_exercises'],
+  'std-12-i4-l7': ['u4_pyq_integration'],
+  'std-12-i5-l1': ['madarasapattinam'],
+  'std-12-i5-l2': ['deivamani_maalai'],
+  'std-12-i5-l3': ['thevaaram_mayilai', 'aganaanooru_ammuvanar'],
+  'std-12-i5-l4': ['thalaikkulam'],
+  'std-12-i5-l5': ['padimam'],
+  'std-12-i5-l6': ['unit5_exercises', 'u5_pyq_integration'],
+  'std-12-i6-l1': ['thiraimozhi'],
+  'std-12-i6-l2': ['nakulan_kavithaigal'],
+  'std-12-i6-l3': ['silappathikaram_arangetru'],
+  'std-12-i6-l4': ['nadigar_thilagam'],
+  'std-12-i6-l5': ['meyppaattiyal'],
+  'std-12-i6-l6': ['thirukkural_part2', 'u6_pyq_integration', 'unit6_exercises'],
+  'std-12-i7-l1': ['ilakkiyaththil_melaanmai'],
+  'std-12-i7-l2': ['purananooru_pisiranthaiyar', 'theyilai_thotta_paattu'],
+  'std-12-i7-l3': ['athisaya_malar', 'sangkakala_kalvettu'],
+  'std-12-i7-l4': ['thonmam_grammar'],
+  'std-12-i7-l5': ['mozhippayirchi_iyal7', 'tnpsc_model_iyal7'],
+  'std-12-i8-l1': ['mayilai_seeni_venkatasamy'],
+  'std-12-i8-l2': ['ratchanya_yathirigam', 'sirubanaatruppadai'],
+  'std-12-i8-l3': ['kodai_mazhai', 'mugam_sukanthi'],
+  'std-12-i8-l4': ['kuriyeedu_grammar'],
+  'std-12-i8-l5': ['mozhippayirchi_iyal8', 'tnpsc_model_iyal8'],
+};
+
 /**
  * Builds an OR clause for Supabase queries to discover questions mapped directly,
  * via descendant nodes (topics/chapters/lessons/units), or via broad scope.
@@ -175,6 +269,15 @@ export function buildSyllabusDiscoveryFilter(ancestry: NodeAncestry): string {
   // Broad lesson scope & raw lesson number variations
   if (unitId) {
     clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_scope.eq.all)`);
+
+    const mappedSlugs = TAMIL_11_12_LESSON_SLUG_MAP[targetNodeId];
+    if (mappedSlugs && mappedSlugs.length > 0) {
+      if (mappedSlugs.length === 1) {
+        clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.eq.${mappedSlugs[0]})`);
+      } else {
+        clauses.push(`and(syllabus->>unit_id.eq.${unitId},syllabus->>lesson_id.in.(${mappedSlugs.join(',')}))`);
+      }
+    }
 
     const match = targetNodeId.match(/-l(\d+)$/i);
     if (match) {
