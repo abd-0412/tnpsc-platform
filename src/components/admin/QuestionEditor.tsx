@@ -95,11 +95,15 @@ export default function QuestionEditor({ initialData, isEditMode = false }: Ques
   const [correctOptionId, setCorrectOptionId] = useState(initialData?.answer?.correct_option_id ||'A');
 
   // 7. Source & PYQ
-  const [bookSource, setBookSource] = useState(initialData?.source?.book ||'');
+  const [sourcePage,setSourcePage]=useState(String(initialData?.source?.page_number ?? initialData?.source?.page ?? ''));
+  const [evidence,setEvidence]=useState(initialData?.source?.evidence || '');
+  const [paperUrl,setPaperUrl]=useState(initialData?.previous_year?.official_url || '');
+  const [paperNumber,setPaperNumber]=useState(String(initialData?.previous_year?.question_number ?? ''));
+  const [bookSource, setBookSource] = useState(initialData?.source?.book || initialData?.source?.book_name || '');
   const [standardSource, setStandardSource] = useState(initialData?.source?.standard ||'');
-  const [isPyq, setIsPyq] = useState(initialData?.previous_year?.is_pyq || false);
-  const [pyqExam, setPyqExam] = useState(initialData?.previous_year?.exam_name ||'TNPSC Group 4');
-  const [pyqYear, setPyqYear] = useState<number | undefined>(initialData?.previous_year?.year || 2022);
+  const [isPyq, setIsPyq] = useState(initialData?.previous_year?.is_pyq || initialData?.previous_year?.is_previous_year || false);
+  const [pyqExam, setPyqExam] = useState(initialData?.previous_year?.exam_name || initialData?.previous_year?.exam || '');
+  const [pyqYear, setPyqYear] = useState<number | undefined>(initialData?.previous_year?.year);
 
   // Load syllabus taxonomy and exams on mount
   useEffect(() => {
@@ -243,6 +247,7 @@ export default function QuestionEditor({ initialData, isEditMode = false }: Ques
   difficulty,
   exam_mappings: examMappingsList,
   syllabus: {
+  ...(initialData?.syllabus?.lesson_id === lessonId && !isAllLessons ? initialData.syllabus : {}),
   exam_scope: isAllGroups ?'all_groups':'selected',
   class_id: classId,
   subject_id: subjectId,
@@ -265,8 +270,10 @@ export default function QuestionEditor({ initialData, isEditMode = false }: Ques
   explanation: explanationEn,
   },
   },
-  question_data: {},
+  question_data: initialData?.question_data ?? {},
   answer: {
+  ...initialData?.answer,
+  correct_key: correctOptionId,
   correct_option_id: correctOptionId,
   },
   question_settings: {
@@ -275,16 +282,23 @@ export default function QuestionEditor({ initialData, isEditMode = false }: Ques
   time_guideline_seconds: 60,
   },
   source: {
+  ...initialData?.source,
+  page_number: sourcePage.trim() || undefined,
+  page: sourcePage.trim() || undefined,
+  evidence: evidence.trim() || undefined,
   book: bookSource,
   standard: standardSource,
   },
   previous_year: {
+  ...(isPyq ? initialData?.previous_year : {}),
+  official_url: isPyq ? paperUrl.trim() : undefined,
+  question_number: isPyq && paperNumber ? Number(paperNumber) : undefined,
   is_pyq: isPyq,
   exam_name: isPyq ? pyqExam : undefined,
   year: isPyq ? Number(pyqYear) : undefined,
   },
-  media: [],
-  tags: [subjectId, difficulty],
+  media: initialData?.media ?? [],
+  tags: initialData?.tags ?? [subjectId, difficulty],
   language_status: questionEn.trim() ?'bilingual':'tamil_only',
   workflow: {
   status,
@@ -826,6 +840,10 @@ export default function QuestionEditor({ initialData, isEditMode = false }: Ques
   </div>
   </div>
 
+  <div className="grid sm:grid-cols-[130px_1fr] gap-3 text-sm">
+    <label>Printed page<input className="mt-1 w-full p-2 bg-slate-950 rounded-lg" value={sourcePage} onChange={e=>setSourcePage(e.target.value)}/></label>
+    <label>Textbook evidence<textarea className="mt-1 w-full p-2 bg-slate-950 rounded-lg" value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="Summarize the statement supporting the answer and explain why other options fail."/></label>
+  </div>
   {/* PYQ Toggle & Fields */}
   <div className="pt-3 border-t border-slate-700/60 space-y-3 text-xs">
   <label className="inline-flex items-center space-x-2 cursor-pointer">
@@ -856,11 +874,14 @@ export default function QuestionEditor({ initialData, isEditMode = false }: Ques
   <label className="block text-slate-300 font-medium mb-1">ஆண்டு (Year)</label>
   <input
   type="number"
-  value={pyqYear || 2022}
+  required
+  value={pyqYear || ''}
   onChange={(e) => setPyqYear(parseInt(e.target.value, 10))}
   className="w-full px-3 py-1.5 bg-slate-950 border border-purple-500/40 rounded-lg text-white"
   />
   </div>
+  <label>Official paper URL<input type="url" className="w-full p-2 bg-slate-950 rounded-lg" value={paperUrl} onChange={e=>setPaperUrl(e.target.value)}/></label>
+  <label>Question number<input type="number" min="1" className="w-full p-2 bg-slate-950 rounded-lg" value={paperNumber} onChange={e=>setPaperNumber(e.target.value)}/></label>
   </div>
   )}
   </div>

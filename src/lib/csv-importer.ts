@@ -147,7 +147,7 @@ function mapSubjectId(rawSubject: string): string {
 export function convertCsvRowToQuestionRecord(row: Record<string, string>, rowIndex: number): any {
   // 1. Question ID
   const rawId = findFieldValue(row, ['id', 'question_id', 'q_id', 'வினா_எண்', 'குறியீடு']);
-  const id = rawId || `TNPSC-CSV-${Date.now().toString(36)}-${rowIndex}`;
+  const id = rawId;
 
   // 2. Question Text (Tamil & English)
   const questionTa = findFieldValue(row, [

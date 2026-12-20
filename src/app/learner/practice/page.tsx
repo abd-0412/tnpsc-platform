@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from'react';
+import { useState, useRef, useEffect, useCallback, useMemo, Suspense } from'react';
 import { useSearchParams, useRouter } from'next/navigation';
 import Link from'next/link';
 import { useLanguage } from'@/context/LanguageContext';
@@ -163,8 +163,14 @@ function PracticeSession() {
   const [answeredMap, setAnsweredMap] = useState<Record<string, { selected: string; isCorrect: boolean }>>({});
   const [sessionCompleted, setSessionCompleted] = useState(false);
 
+  const [practiceError, setPracticeError] = useState('');
+  const pendingHistory = useRef(new Set<Promise<void>>());
+  const latestRequest = useRef(0);
+
   // Fetch practice questions from dedicated API
   const loadQuestions = useCallback(async () => {
+  const requestId = ++latestRequest.current;
+  setPracticeError('');
   setLoading(true);
   setSessionCompleted(false);
   setCurrentIndex(0);
@@ -184,10 +190,12 @@ function PracticeSession() {
   if (smartMode !=='all') params.set('smartMode', smartMode);
   params.set('limit', limitChoice);
 
+  await Promise.all(pendingHistory.current);
   const res = await fetch(`/api/learner/practice?${params.toString()}`);
   const data = await res.json();
 
-  if (res.ok) {
+  if (requestId !== latestRequest.current) return;
+  if (!res.ok) throw new Error(data.error);
   const qList: QuestionItem[] = data.questions || [];
   setQuestions(qList);
 
@@ -197,11 +205,13 @@ function PracticeSession() {
   if (q.is_in_vault) initialVault[q.id] = true;
   });
   setVaultMap(initialVault);
-  }
   } catch (err) {
+  if (requestId !== latestRequest.current) return;
+  setQuestions([]);
+  setPracticeError('Could not load practice. Please retry.');
   console.error('Failed to load practice questions:', err);
   } finally {
-  setLoading(false);
+  if (requestId === latestRequest.current) setLoading(false);
   }
   }, [nodeIdParam, selectedSubject, selectedClass, selectedDifficulty, pyqOnly, smartMode, limitChoice]);
 
@@ -221,6 +231,15 @@ function PracticeSession() {
   const handleSelectOption = (optId: string) => {
   if (isAnswerRevealed || !currentQ) return;
 
+  const pending = fetch('/api/learner/practice', {
+    method: 'POST', keepalive: true,
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({questionId: currentQ.id}),
+  }).then(response => {
+    if (!response.ok) throw new Error('History write failed');
+  }).catch(() => setPracticeError('History not saved. This question may appear again.'))
+    .finally(() => pendingHistory.current.delete(pending));
+  pendingHistory.current.add(pending);
   setSelectedOption(optId);
   setIsAnswerRevealed(true);
 
@@ -562,8 +581,11 @@ function PracticeSession() {
   </div>
   </div>
 
+  {practiceError && <div role="alert" className="p-3 text-amber-400">
+    {practiceError} <button onClick={loadQuestions} className="underline">Reload practice</button>
+  </div>}
   {/* Main Content Area */}
-  {questions.length === 0 ? (
+  {practiceError && !questions.length ? null : questions.length === 0 ? (
   <div className="p-12 text-center text-slate-400 text-xs bg-slate-900/80 rounded-3xl border border-slate-800 space-y-4 max-w-lg mx-auto my-8">
   <Sparkles className="w-10 h-10 text-amber-400 mx-auto opacity-70"/>
   <h2 className="text-base font-bold text-white">

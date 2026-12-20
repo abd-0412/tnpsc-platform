@@ -1,3 +1,4 @@
+import {answerIssues} from '@/lib/bank-quality';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { logBulkAuditEvents, AuditLogEntry } from '@/lib/audit';
@@ -205,12 +206,12 @@ export async function POST(request: NextRequest) {
 
     // Fetch existing questions
     const existingQuestions: any[] = [];
-    const chunkSize = 1000;
+    const chunkSize = 50;
     for (let i = 0; i < resolvedQuestionIds.length; i += chunkSize) {
       const chunk = resolvedQuestionIds.slice(i, i + chunkSize);
       const { data: chunkData, error: fetchErr } = await supabase
         .from('questions')
-        .select('id, workflow, texts')
+        .select('id, workflow, texts, answer')
         .in('id', chunk);
 
       if (fetchErr) {
@@ -235,6 +236,11 @@ export async function POST(request: NextRequest) {
 
       // Validate allowed transitions
       if (action === 'approve' || action === 'publish') {
+        const issues = answerIssues(q);
+        if (issues.length) {
+          failedRecords.push({id:q.id, reason:issues.join(', ')});
+          continue;
+        }
         if (currentStatus === 'rejected') {
           failedRecords.push({
             id: q.id,

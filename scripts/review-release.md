@@ -1,0 +1,9 @@
+# Phase 2.5 — Controlled question release
+
+Run `npm run review:release` after the manual and hybrid review files are generated. It reads only local review artifacts and writes `Prepared-Bank/deep-review/review-release/approval-candidates.json` and a summary. The packet contains **draft proposals**, not importable published records. The file is ignored by Git with the prepared bank.
+
+In the application: Admin → Quality & Coverage → Review & release questions → select the generated packet. Choose a ready candidate, check the cited PDF, Tamil question/options, answer, explanation, exam mappings and syllabus; preview the current database record and then explicitly approve. No writes occur during file generation or preview. The endpoint permits a new ID or an active unpublished record only, uses timestamp/status compare-and-set for updates, checks active admin, validates the question and mapped unit/lesson and exam IDs, records workflow history, and returns conflicts rather than replacing protected records.
+
+Held candidates remain visible but cannot be approved until corrected and re-reviewed. Missing/incorrect Iyal mapping, missing page evidence, and insufficient answer evidence are separate reasons (they can overlap). Textbook answer review is not proof of lesson-level mapping, official PYQ authenticity, or bilingual correctness; these require separate checks. The packet is local evidence, not a signed certification; admin attestation is mandatory. The workflow publishes Tamil-only content. Existing general question editor and verification tools are unchanged by this dedicated workflow.
+
+`npm run test:release` validates the route with isolated database mocks and the generated local packet if present. `npx tsc --noEmit` verifies types. Live deployment and Supabase end-to-end approval still require a connected environment and actual admin review.

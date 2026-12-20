@@ -4,290 +4,9 @@ import { QuestionSchema } from '@/lib/schemas/question';
 import { parseCSV, convertCsvRowToQuestionRecord } from '@/lib/csv-importer';
 import { logAuditEvent, logBulkAuditEvents, AuditLogEntry } from '@/lib/audit';
 
+import { normalizeQuestionRecord, importId, integrityErrors } from '@/lib/question-import';
+
 export const dynamic = 'force-dynamic';
-
-export function normalizeQuestionRecord(
-  raw: any,
-  commonMapping?: Record<string, string>,
-  mappingStrategy?: string,
-  availableExamIds?: string[]
-): any {
-  if (!raw || typeof raw !== 'object') return raw;
-  const norm = { ...raw };
-
-  // 1. Kind normalization
-  if (norm.kind === 'direct') norm.kind = 'direct_mcq';
-  if (norm.kind === 'match') norm.kind = 'match_the_following';
-
-  // 2. Level normalization
-  if (norm.level === 'SSLC' || norm.level === 'HSC' || norm.level === 'Degree') {
-    norm.level = 'prelims';
-  }
-
-  // 3. Language Status normalization
-  if (typeof norm.language_status === 'object' && norm.language_status !== null) {
-    if (norm.language_status.ta === 'available' && norm.language_status.en === 'available') {
-      norm.language_status = 'bilingual';
-    } else if (norm.language_status.ta === 'available') {
-      norm.language_status = 'tamil_only';
-    } else {
-      norm.language_status = 'english_only';
-    }
-  }
-
-  // 4. Texts normalization
-  if (norm.texts) {
-    norm.texts = { ...norm.texts };
-
-    // Tamil Content
-    if (norm.texts.ta) {
-      norm.texts.ta = { ...norm.texts.ta };
-      if (!norm.texts.ta.question && Array.isArray(norm.texts.ta.blocks) && norm.texts.ta.blocks[0]?.content) {
-        norm.texts.ta.question = norm.texts.ta.blocks[0].content;
-      }
-      if (norm.texts.ta.options && !Array.isArray(norm.texts.ta.options) && typeof norm.texts.ta.options === 'object') {
-        norm.texts.ta.options = Object.entries(norm.texts.ta.options).map(([key, val]) => ({
-          id: key,
-          text: String(val || ''),
-        }));
-      }
-      if (!norm.texts.ta.explanation) norm.texts.ta.explanation = '';
-    }
-
-    // English Content
-    if (norm.texts.en) {
-      let enQuestion = norm.texts.en.question;
-      if (!enQuestion && Array.isArray(norm.texts.en.blocks) && norm.texts.en.blocks[0]?.content) {
-        enQuestion = norm.texts.en.blocks[0].content;
-      }
-
-      if (enQuestion && enQuestion.trim()) {
-        norm.texts.en = { ...norm.texts.en, question: enQuestion };
-        if (norm.texts.en.options && !Array.isArray(norm.texts.en.options) && typeof norm.texts.en.options === 'object') {
-          norm.texts.en.options = Object.entries(norm.texts.en.options)
-            .filter(([_, val]) => val !== null && val !== undefined)
-            .map(([key, val]) => ({
-              id: key,
-              text: String(val || ''),
-            }));
-        }
-        if (!norm.texts.en.explanation) norm.texts.en.explanation = '';
-      } else {
-        delete norm.texts.en;
-      }
-    }
-  }
-
-  // 5. Answer normalization
-  if (norm.answer) {
-    norm.answer = { ...norm.answer };
-    if (norm.answer.correct_key && !norm.answer.correct_option_id) {
-      norm.answer.correct_option_id = norm.answer.correct_key;
-    }
-  }
-
-  // 6. Exam Mappings normalization
-  if (Array.isArray(norm.exam_mappings)) {
-    norm.exam_mappings = norm.exam_mappings.map((m: any) => {
-      if (typeof m === 'string') {
-        return { exam_id: m, is_relevant: true };
-      }
-      return m;
-    });
-  } else if (!norm.exam_mappings) {
-    norm.exam_mappings = [];
-  }
-
-  // 7. Syllabus normalization
-  norm.syllabus = { ...(norm.syllabus || {}) };
-  if (norm.syllabus.class && !norm.syllabus.class_id) {
-    norm.syllabus.class_id = `std-${norm.syllabus.class}th`;
-  }
-  if (norm.syllabus.term && !norm.syllabus.term_id) {
-    norm.syllabus.term_id = `std-${norm.syllabus.class || '6'}th-term-${norm.syllabus.term}`;
-  }
-  if (!norm.syllabus.subject_id) {
-    norm.syllabus.subject_id = commonMapping?.subject_id || 'general_tamil';
-  }
-
-  // Map 6th Term 1 Units & Lessons accurately
-  if (norm.id) {
-    const match6t1 = norm.id.match(/^6th-t1-u(\d)-(\d+)$/);
-    if (match6t1) {
-      const uNum = parseInt(match6t1[1], 10);
-      const qNum = parseInt(match6t1[2], 10);
-      if (uNum === 1) {
-        norm.syllabus.unit_id = 'std-6-t1-i1';
-        if (qNum <= 18) norm.syllabus.lesson_id = 'std-6-t1-i1-l1';
-        else if (qNum <= 44) norm.syllabus.lesson_id = 'std-6-t1-i1-l2';
-        else if (qNum <= 60) norm.syllabus.lesson_id = 'std-6-t1-i1-l3';
-        else norm.syllabus.lesson_id = 'std-6-t1-i1-l4';
-      } else if (uNum === 2) {
-        norm.syllabus.unit_id = 'std-6-t1-i2';
-        if (qNum <= 12) norm.syllabus.lesson_id = 'std-6-t1-i2-l1';
-        else if (qNum <= 40) norm.syllabus.lesson_id = 'std-6-t1-i2-l2';
-        else if (qNum <= 54) norm.syllabus.lesson_id = 'std-6-t1-i2-l3';
-        else if (qNum <= 68) norm.syllabus.lesson_id = 'std-6-t1-i2-l4';
-        else norm.syllabus.lesson_id = 'std-6-t1-i2-l5';
-      } else if (uNum === 3) {
-        norm.syllabus.unit_id = 'std-6-t1-i3';
-        if (qNum <= 12) norm.syllabus.lesson_id = 'std-6-t1-i3-l1';
-        else if (qNum <= 26) norm.syllabus.lesson_id = 'std-6-t1-i3-l2';
-        else if (qNum <= 48) norm.syllabus.lesson_id = 'std-6-t1-i3-l3';
-        else if (qNum <= 64) norm.syllabus.lesson_id = 'std-6-t1-i3-l4';
-        else norm.syllabus.lesson_id = 'std-6-t1-i3-l5';
-      }
-    } else if (norm.id.includes('pyq')) {
-      norm.syllabus.unit_id = 'pyq_bridging';
-      norm.syllabus.lesson_id = 'std-6th-term-1-pyq';
-    }
-  }
-
-  // Short-code aliases mapping
-  if (norm.syllabus.unit_id === 'u1') norm.syllabus.unit_id = 'std-6-t1-i1';
-  if (norm.syllabus.unit_id === 'u2') norm.syllabus.unit_id = 'std-6-t1-i2';
-  if (norm.syllabus.unit_id === 'u3') norm.syllabus.unit_id = 'std-6-t1-i3';
-
-  // Apply Common Syllabus Mapping & Broad Scope Logic
-  if (commonMapping && Object.keys(commonMapping).length > 0) {
-    const isOverride = mappingStrategy === 'override_with_common';
-    const isFillMissing = mappingStrategy === 'fill_missing_with_common';
-
-    // 1. Examination Scope: All Groups vs Selected
-    if (commonMapping.exam_id) {
-      if (commonMapping.exam_id === 'all_groups') {
-        if (isOverride || !norm.exam_mappings || norm.exam_mappings.length === 0) {
-          norm.syllabus.exam_scope = 'all_groups';
-          norm.exam_mappings = (availableExamIds && availableExamIds.length > 0
-            ? availableExamIds
-            : ['group_4', 'group_2', 'group_2a', 'group_1']
-          ).map((id) => ({
-            exam_id: id,
-            is_relevant: true,
-          }));
-        }
-      } else {
-        if (isOverride || !norm.exam_mappings || norm.exam_mappings.length === 0) {
-          norm.syllabus.exam_scope = 'selected';
-          norm.exam_mappings = [{ exam_id: commonMapping.exam_id, is_relevant: true }];
-        }
-      }
-    }
-
-    // 2. Class & Subject
-    if (isOverride || !norm.syllabus.class_id) {
-      if (commonMapping.class_id) norm.syllabus.class_id = commonMapping.class_id;
-    }
-    if (isOverride || !norm.syllabus.subject_id) {
-      if (commonMapping.subject_id) norm.syllabus.subject_id = commonMapping.subject_id;
-    }
-
-    // 3. Broad Term / Iyal / Lesson Scope Mapping
-    const isAllTerms = commonMapping.term_id === 'all' || commonMapping.term_scope === 'all';
-    const isAllIyals = commonMapping.unit_id === 'all' || commonMapping.unit_scope === 'all';
-    const isAllLessons = commonMapping.lesson_id === 'all' || commonMapping.lesson_scope === 'all';
-
-    if (isAllTerms) {
-      // Entire Class & Subject across ALL terms
-      if (isOverride || (!norm.syllabus.term_id && !norm.syllabus.unit_id && !norm.syllabus.lesson_id)) {
-        norm.syllabus.term_scope = 'all';
-        norm.syllabus.term_id = null;
-        norm.syllabus.unit_scope = 'all';
-        norm.syllabus.unit_id = null;
-        norm.syllabus.lesson_scope = 'all';
-        norm.syllabus.lesson_id = null;
-      }
-    } else if (isAllIyals) {
-      // Entire Term across ALL Iyals
-      if (isOverride || (!norm.syllabus.unit_id && !norm.syllabus.lesson_id)) {
-        norm.syllabus.term_scope = 'specific';
-        if (commonMapping.term_id && commonMapping.term_id !== 'all') {
-          norm.syllabus.term_id = commonMapping.term_id;
-        }
-        norm.syllabus.unit_scope = 'all';
-        norm.syllabus.unit_id = null;
-        norm.syllabus.lesson_scope = 'all';
-        norm.syllabus.lesson_id = null;
-      }
-    } else if (isAllLessons) {
-      // Entire Iyal across ALL lessons
-      if (isOverride || !norm.syllabus.lesson_id) {
-        norm.syllabus.term_scope = 'specific';
-        if (commonMapping.term_id && commonMapping.term_id !== 'all') {
-          norm.syllabus.term_id = commonMapping.term_id;
-        }
-        norm.syllabus.unit_scope = 'specific';
-        if (commonMapping.unit_id && commonMapping.unit_id !== 'all') {
-          norm.syllabus.unit_id = commonMapping.unit_id;
-        }
-        norm.syllabus.lesson_scope = 'all';
-        norm.syllabus.lesson_id = null;
-      }
-    } else {
-      // Specific Lesson or individual hierarchy
-      if (isOverride || !norm.syllabus.term_id) {
-        if (commonMapping.term_id && commonMapping.term_id !== 'all') {
-          norm.syllabus.term_id = commonMapping.term_id;
-        }
-      }
-      if (isOverride || !norm.syllabus.unit_id) {
-        if (commonMapping.unit_id && commonMapping.unit_id !== 'all') {
-          norm.syllabus.unit_id = commonMapping.unit_id;
-        }
-      }
-      if (isOverride || !norm.syllabus.lesson_id) {
-        if (commonMapping.lesson_id && commonMapping.lesson_id !== 'all') {
-          norm.syllabus.lesson_id = commonMapping.lesson_id;
-        }
-      }
-      norm.syllabus.term_scope = norm.syllabus.term_id ? 'specific' : 'all';
-      norm.syllabus.unit_scope = norm.syllabus.unit_id ? 'specific' : 'all';
-      norm.syllabus.lesson_scope = norm.syllabus.lesson_id ? 'specific' : 'all';
-    }
-  }
-
-  // Ensure exam_mappings fallback if none was set
-  if (!norm.exam_mappings || norm.exam_mappings.length === 0) {
-    norm.exam_mappings = [{ exam_id: 'group_4', is_relevant: true }];
-  }
-
-  // 8. Media normalization
-  if (norm.media && !Array.isArray(norm.media)) {
-    norm.media = norm.media.items || [];
-  }
-
-  // 9. Previous Year normalization
-  if (norm.previous_year && typeof norm.previous_year === 'object') {
-    if (norm.previous_year.is_previous_year !== undefined && norm.previous_year.is_pyq === undefined) {
-      norm.previous_year = {
-        is_pyq: !!norm.previous_year.is_previous_year,
-        exam_name: norm.previous_year.exam_name || undefined,
-        year: norm.previous_year.year || undefined,
-        session: norm.previous_year.session || undefined,
-        question_number: norm.previous_year.question_number || undefined,
-      };
-    }
-  }
-
-  // 10. Version normalization
-  if (norm.version && typeof norm.version === 'object') {
-    norm.version = norm.version.current || 1;
-  }
-
-  // 11. Source normalization
-  if (norm.source && typeof norm.source === 'object') {
-    norm.source = {
-      book: norm.source.book || norm.source.book_name || undefined,
-      standard: norm.source.standard || (norm.source.class ? String(norm.source.class) : undefined),
-      term: norm.source.term ? String(norm.source.term) : undefined,
-      chapter: norm.source.chapter || undefined,
-      page_number: norm.source.page ? String(norm.source.page) : undefined,
-      edition: norm.source.edition || undefined,
-    };
-  }
-
-  return norm;
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -304,11 +23,11 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, full_name, role')
+      .select('id, full_name, role, is_active')
       .eq('id', user.id)
       .single();
 
-    if (profile?.role !== 'admin') {
+    if (profile?.role !== 'admin' || !profile.is_active) {
       return NextResponse.json({ error: 'Forbidden. Admin role required.' }, { status: 403 });
     }
 
@@ -316,11 +35,14 @@ export async function POST(request: NextRequest) {
     const {
       content,
       format, // 'csv' | 'jsonl' | 'json'
-      mode = 'commit', // 'validate_preview' | 'commit'
+      mode = 'validate_preview', // 'validate_preview' | 'commit'
       commonMapping, // { exam_id, class_id, subject_id, term_id, unit_id, lesson_id, chapter_id }
       mappingStrategy = 'fill_missing_with_common', // 'use_json_metadata' | 'fill_missing_with_common' | 'override_with_common'
     } = body;
 
+    if (!['validate_preview', 'commit'].includes(mode) || !['csv','json','jsonl'].includes(format)) {
+      return NextResponse.json({error: 'Invalid import mode or format'}, {status: 400});
+    }
     if (!content || typeof content !== 'string') {
       return NextResponse.json({ error: 'File content must be provided as text' }, { status: 400 });
     }
@@ -368,35 +90,40 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No valid records found in the uploaded file' }, { status: 400 });
     }
 
-    // Pre-fetch all active syllabus node IDs to validate references
-    const { data: dbSyllabusNodes } = await supabase
-      .from('syllabus_nodes')
-      .select('id, level')
-      .eq('is_active', true);
+    const validSyllabusNodeIds = new Set<string>();
+    for (let offset = 0; ; ) {
+      const {data, error} = await supabase.from('syllabus_nodes').select('id')
+        .eq('is_active', true).order('id').range(offset, offset + 499);
+      if (error) throw error;
+      if (!data.length) break;
+      for (const node of data) validSyllabusNodeIds.add(node.id);
+      offset += data.length;
+    }
+    const { data: dbExams, error: examError } = await supabase
+      .from('exams').select('id').eq('is_active', true);
+    if (examError) throw examError;
+    const availableExamIds = dbExams.map(e => e.id);
 
-    const validSyllabusNodeIds = new Set((dbSyllabusNodes || []).map((n) => n.id));
-
-    // Pre-fetch all active exams from database
-    const { data: dbExams } = await supabase
-      .from('exams')
-      .select('id')
-      .eq('is_active', true);
-
-    const availableExamIds = (dbExams || []).map((e) => e.id);
-
-    // Extract all candidate IDs to check existing questions in DB
-    const candidateIds: string[] = [];
-    rawRecords.forEach((item, idx) => {
-      const recId = item.raw.id || `TNPSC-IMP-${Date.now().toString(36)}-${item.lineIndex || idx + 1}`;
-      candidateIds.push(recId);
-    });
-
-    const { data: existingDbQuestions } = await supabase
-      .from('questions')
-      .select('id')
-      .in('id', candidateIds);
-
-    const existingDbIdSet = new Set((existingDbQuestions || []).map((q) => q.id));
+    const counts = new Map<string, number>();
+    for (const item of rawRecords) {
+      try {
+        if (!item.raw || typeof item.raw !== 'object' || Array.isArray(item.raw))
+          throw new Error('Expected a question object');
+        if (item.raw.__parseError) continue;
+        const id = importId(item.raw);
+        item.raw.id = id;
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      } catch (err) {
+        item.raw = {__parseError: String(err)};
+      }
+    }
+    const ids = [...counts.keys()];
+    const existingDbIdSet = new Set<string>();
+    for (let i = 0; i < ids.length; i += 50) {
+      const {data, error} = await supabase.from('questions').select('id').in('id', ids.slice(i, i + 50));
+      if (error) throw error;
+      for (const row of data) existingDbIdSet.add(row.id);
+    }
 
     const validQuestions: any[] = [];
     const invalidRecords: Array<{
@@ -406,7 +133,7 @@ export async function POST(request: NextRequest) {
       raw: any;
     }> = [];
 
-    const seenIdsInBatch = new Set<string>();
+
     let duplicateInFileCount = 0;
     let existingInDbCount = 0;
     let missingTamilCount = 0;
@@ -428,24 +155,22 @@ export async function POST(request: NextRequest) {
       }
 
       // Normalize record with syllabus mapping strategy and dynamic exam list
-      const normalized = normalizeQuestionRecord(item.raw, commonMapping, mappingStrategy, availableExamIds);
-
-      const recordId = normalized.id || `TNPSC-IMP-${Date.now().toString(36)}-${item.lineIndex}`;
-      normalized.id = recordId;
-
-      const errors: string[] = [];
-
-      // 1. Duplicate checks
-      if (seenIdsInBatch.has(recordId)) {
-        errors.push(`Duplicate Question ID '${recordId}' found within the import file`);
-        duplicateInFileCount++;
-      } else {
-        seenIdsInBatch.add(recordId);
+      const recordId = item.raw.id;
+      let normalized;
+      try {
+        normalized = normalizeQuestionRecord(item.raw, commonMapping, mappingStrategy, availableExamIds);
+      } catch (err) {
+        invalidRecords.push({...item, id: recordId, errors: [String(err)]});
+        continue;
       }
-
+      const errors: string[] = [];
+      if ((counts.get(recordId) ?? 0) > 1) {
+        errors.push('Repeated ID in this file. Assign unique IDs to each variant.');
+        duplicateInFileCount++;
+      }
       if (existingDbIdSet.has(recordId)) {
         existingInDbCount++;
-        // Note: For imports, existing ID will be an upsert if committed, but preview flags it
+        errors.push('ID already exists. Edit the original separately or assign a new variant ID.');
       }
 
       // 2. Bilingual content check
@@ -461,8 +186,8 @@ export async function POST(request: NextRequest) {
       if (
         !normalized.answer?.correct_option_id &&
         !normalized.answer?.correct_key &&
-        !normalized.answer?.match_pairs &&
-        !normalized.answer?.ordered_sequence &&
+        !Object.keys(normalized.answer?.match_pairs ?? {}).length &&
+        !normalized.answer?.ordered_sequence?.length &&
         normalized.answer?.numeric_target === undefined
       ) {
         errors.push('Missing correct answer or key (answer.correct_option_id is required)');
@@ -523,6 +248,7 @@ export async function POST(request: NextRequest) {
         updated_at: now,
       });
 
+      if (result.success) errors.push(...integrityErrors(result.data));
       if (!result.success) {
         const zodErrors = result.error.issues.map(
           (issue) => `${issue.path.join('.')}: ${issue.message}`
@@ -568,20 +294,12 @@ export async function POST(request: NextRequest) {
     const batchId = `BATCH-${Date.now().toString(36).toUpperCase()}`;
 
     if (validQuestions.length > 0) {
-      // Chunk insertions into blocks of 100 for network safety and memory optimization
-      const chunkSize = 100;
-      for (let i = 0; i < validQuestions.length; i += chunkSize) {
-        const chunk = validQuestions.slice(i, i + chunkSize);
-        const { error: insertError } = await supabase
-          .from('questions')
-          .upsert(chunk, { onConflict: 'id' });
-
-        if (insertError) {
-          return NextResponse.json(
-            { error: `Database insert failed at records ${i + 1}-${i + chunk.length}: ${insertError.message}` },
-            { status: 500 }
-          );
-        }
+      // One INSERT is atomic, including when another admin commits after preview.
+      const {error} = await supabase.from('questions').insert(validQuestions);
+      if (error) {
+        if (error.code === '23505') return NextResponse.json(
+          {error: 'Question ID conflict. Nothing was inserted. Refresh the preview.'}, {status: 409});
+        throw error;
       }
 
       importedCount = validQuestions.length;

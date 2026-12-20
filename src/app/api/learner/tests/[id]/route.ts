@@ -209,13 +209,19 @@ export async function PUT(
       return NextResponse.json({ error: 'Attempt not found' }, { status: 404 });
     }
 
-    const { data: items } = await supabase
+    const { data: items, error: itemsError } = await supabase
       .from('test_attempt_items')
       .select('*')
-      .eq('attempt_id', id);
+      .eq('attempt_id', id)
+      .eq('user_id', user.id);
+    if (itemsError) return NextResponse.json({ error: itemsError.message }, { status: 500 });
 
     if (!items || items.length === 0) {
       return NextResponse.json({ error: 'No items in this attempt' }, { status: 400 });
+    }
+
+    if (items.some(item => !['A', 'B', 'C', 'D'].includes(normalizeOptionId(item.question_snapshot?.answer?.correct_option_id || item.question_snapshot?.answer?.correct_key)))) {
+      return NextResponse.json({ error: 'A question has an invalid answer key. Ask an admin to review this test.' }, { status: 409 });
     }
 
     let correctCount = 0;
@@ -227,7 +233,7 @@ export async function PUT(
     // Evaluate each item using its question_snapshot
     const itemUpdates = items.map((item) => {
       const snapshot = item.question_snapshot;
-      const correctOptionId = snapshot.answer?.correct_option_id;
+      const correctOptionId = snapshot.answer?.correct_option_id || snapshot.answer?.correct_key;
       const marksPerQ = Number(snapshot.question_settings?.marks ?? 1.5);
       const negMarksPerQ = Number(snapshot.question_settings?.negative_marks ?? 0.0);
 
@@ -244,6 +250,7 @@ export async function PUT(
         const correctChoice = normalizeOptionId(correctOptionId);
 
         if (userChoice === 'E') {
+          unansweredCount++;
           // TNPSC Option E: Answer Not Known (0 marks, 0 penalty, captured for study)
           isCorrect = null;
           marksObtained = 0.0;

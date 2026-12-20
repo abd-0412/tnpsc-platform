@@ -683,7 +683,7 @@ export default function ImportCentrePage() {
   {/* Validation and Commit Action Buttons */}
   <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
   <span className="text-xs text-slate-400">
-  {isProcessing ? statusMessage : file ?'File loaded. Run validation check before committing.':'Select a file to begin.'}
+  {isProcessing ? statusMessage : file ?'Preview first. Existing IDs and all rows sharing a repeated ID will be skipped.':'Select a file to begin.'}
   </span>
 
   <div className="flex items-center space-x-3">
@@ -698,7 +698,7 @@ export default function ImportCentrePage() {
 
   <button
   onClick={handleCommitImport}
-  disabled={!file || isProcessing || Boolean(previewSummary && previewSummary.validCount === 0)}
+  disabled={!file || isProcessing || !previewSummary?.validCount}
   className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center space-x-2 cursor-pointer disabled:opacity-40 shadow-lg shadow-amber-500/20"
   >
   <CheckCircle2 className="w-4 h-4"/>
@@ -736,12 +736,12 @@ export default function ImportCentrePage() {
   </div>
 
   <div className="p-3 rounded-2xl bg-amber-950/40 border border-amber-500/30">
-  <span className="text-slate-400 text-[10px] uppercase font-bold block">Duplicates in File</span>
+  <span className="text-slate-400 text-[10px] uppercase font-bold block">Repeated ID rows blocked</span>
   <span className="text-lg font-bold text-amber-400">{previewSummary.duplicateInFileCount || 0}</span>
   </div>
 
   <div className="p-3 rounded-2xl bg-purple-950/40 border border-purple-500/30">
-  <span className="text-slate-400 text-[10px] uppercase font-bold block">Existing in DB</span>
+  <span className="text-slate-400 text-[10px] uppercase font-bold block">Existing IDs blocked</span>
   <span className="text-lg font-bold text-purple-400">{previewSummary.existingInDbCount || 0}</span>
   </div>
 
@@ -823,10 +823,10 @@ export default function ImportCentrePage() {
   <div className="flex items-center space-x-3 text-emerald-400">
   <CheckCircle2 className="w-7 h-7 shrink-0"/>
   <div>
-  <h3 className="text-base font-bold text-white">Import Committed Successfully!</h3>
+  <h3 className="text-base font-bold text-white">Import results</h3>
   <p className="text-xs text-emerald-300">
   Batch ID: <strong className="font-mono">{batchId}</strong> • {commitSummary.importedCount} questions
-  imported into <strong>Draft / Pending Review</strong> status.
+  saved as drafts. {commitSummary.failedCount || 0} skipped. Existing questions were preserved.
   </p>
   </div>
   </div>

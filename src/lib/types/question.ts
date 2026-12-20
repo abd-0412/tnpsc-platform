@@ -133,6 +133,9 @@ export interface QuestionSource {
   term?: string;
   chapter?: string;
   page_number?: string;
+  page?: string | number;
+  evidence?: string;
+  book_name?: string;
   edition?: string;
 }
 
@@ -142,6 +145,9 @@ export interface PreviousYearReference {
   year?: number;
   session?: string;
   question_number?: number;
+  official_url?: string;
+  is_previous_year?: boolean;
+  exam?: string;
 }
 
 export interface MediaItem {

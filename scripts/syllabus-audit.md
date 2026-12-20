@@ -1,0 +1,10 @@
+# Mapping, coverage and PYQ audit (20 Dec 2026)
+
+Run `npm run review:syllabus`. It regenerates the controlled-release packet, including source-backed unit mapping patches, then audits all 13,852 canonical drafts without publishing anything.
+
+- `Prepared-Bank/deep-review/review-release/source-mapping-corrections.json`: exact old/new unit IDs, source and page. The mapping rule only uses reviewed answers with a matching class/term textbook and page consistent with its supplied table of contents. When the unit changes, unsupported fine-grained lesson/chapter/topic IDs are cleared, not guessed. Admin preview must still validate the live active unit and approve the content. Other blockers are preserved.
+- `Prepared-Bank/deep-review/syllabus-audit/mapping-queue.ndjson`: per-record mapping flags for the Tamil bank. Legacy IDs, missing specific Iyal (including legitimate revision packs), edition differences and retrieval disagreement are **review signals**, not proven factual mistakes. Flags overlap. In particular, the supplied 2025 9th/10th books list 7 Iyals and 11th/12th list 6; other editions can have different contents. No original mapping is deleted.
+- `textbook-coverage.csv`: the supplied 50 textbook Iyals, raw assigned counts, reviewed proposals and admin-ready candidates. This is neither live-bank coverage nor lesson-level/official exam completeness. Six broad exam subject areas are absent from the prepared bank; the only canonical subjects are General Tamil and Indian Polity.
+- `pyq-provenance-queue.ndjson`: all 1,414 original pre-dedup claims. Three official Group IV final keys and associated specimen booklets were located (2019, 2022, 2024). 354 records have a candidate paper reference; none has sufficient question-level identity to verify a key. The official specimen PDFs have no readable text in the web extraction; scanned-page OCR or visual matching is still required. No PYQ label has been upgraded.
+
+Run `npm run test:release` for the integrated packet/guard tests. Live deployment and database verification remain separate.

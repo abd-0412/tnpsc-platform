@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { QuestionSchema } from '@/lib/schemas/question';
-import { normalizeQuestionRecord } from '@/app/api/admin/questions/import/route';
+import { normalizeQuestionRecord, importId, integrityErrors } from '@/lib/question-import';
 import { logAuditEvent } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
@@ -338,7 +338,7 @@ export async function POST(
             availableExamIds
           );
 
-          normalized.id = normalized.id || `TNPSC-PYQ-${paper.year}-${Date.now().toString(36)}-${idx + 1}`;
+          normalized.id = importId(raw);
           normalized.previous_year = {
             is_pyq: true,
             exam_name: paper.title_en,
@@ -377,7 +377,9 @@ export async function POST(
           });
 
           if (parsed.success) {
-            validQuestions.push(parsed.data);
+            const errors = integrityErrors(parsed.data);
+            if (errors.length) invalidRecords.push({index: idx + 1, id: normalized.id, errors});
+            else validQuestions.push(parsed.data);
           } else {
             invalidRecords.push({
               index: idx + 1,
@@ -400,20 +402,12 @@ export async function POST(
         );
       }
 
-      // Upsert valid questions to Question Bank in chunks
-      const chunkSize = 100;
-      for (let i = 0; i < validQuestions.length; i += chunkSize) {
-        const chunk = validQuestions.slice(i, i + chunkSize);
-        const { error: upsertErr } = await supabase
-          .from('questions')
-          .upsert(chunk, { onConflict: 'id' });
-
-        if (upsertErr) {
-          return NextResponse.json(
-            { error: `Database insert failed: ${upsertErr.message}` },
-            { status: 500 }
-          );
-        }
+      const {error: insertError} = await supabase.from('questions').insert(validQuestions);
+      if (insertError) {
+        if (insertError.code === '23505') return NextResponse.json({
+          error: 'Repeated or existing question ID. Nothing imported. Use Add Existing or give variants unique IDs.'
+        }, {status: 409});
+        throw insertError;
       }
 
       // Associate with this paper
@@ -426,10 +420,10 @@ export async function POST(
 
       const { error: linkErr } = await supabase
         .from('pyq_paper_questions')
-        .upsert(paperQuestionLinks, { onConflict: 'paper_id,question_id' });
+        .insert(paperQuestionLinks);
 
       if (linkErr) {
-        console.error('Error linking imported questions to paper:', linkErr);
+        return NextResponse.json({error: 'Drafts saved but paper linking failed. Use Add Existing.', ids: validQuestions.map(q => q.id)}, {status: 500});
       }
 
       await logAuditEvent(supabase, {

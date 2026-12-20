@@ -19,13 +19,13 @@ export async function GET(request: NextRequest) {
     // Role verification: Admins should not use learner practice
     const { data: profile } = await supabase
       .from('profiles')
-      .select('role')
+      .select('role, is_active')
       .eq('id', user.id)
       .single();
 
-    if (profile?.role === 'admin') {
+    if (profile?.role !== 'learner' || !profile.is_active) {
       return NextResponse.json(
-        { error: 'Admins cannot access learner practice. Use Admin Question Bank.' },
+        { error: 'An active learner account is required.' },
         { status: 403 }
       );
     }
@@ -49,118 +49,33 @@ export async function GET(request: NextRequest) {
       limit = nodeId ? 250 : 100;
     }
 
-    let query = supabase
-      .from('questions')
-      .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags')
-      .eq('is_archived', false)
-      .eq('workflow->>status', 'published');
-
-    if (pyqOnly) {
-      query = query.or('previous_year->>is_pyq.eq.true,previous_year->>is_previous_year.eq.true');
+    const ancestry = nodeId ? await resolveSyllabusAncestry(supabase, nodeId) : null;
+    async function loadPool(unitId?: string) {
+      let query = supabase.from('practice_pool')
+        .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags, is_in_vault');
+      if (pyqOnly) query = query.or('previous_year->>is_pyq.eq.true,previous_year->>is_previous_year.eq.true');
+      if (subject !== 'all') query = query.eq('syllabus->>subject_id', subject);
+      if (classStd !== 'all') query = query.eq('syllabus->>class', classStd);
+      if (difficulty !== 'all') query = query.eq('difficulty', difficulty);
+      if (kind !== 'all') query = query.eq('kind', kind);
+      if (unitId) query = query.eq('syllabus->>unit_id', unitId);
+      else if (ancestry) query = query.or(buildSyllabusDiscoveryFilter(ancestry));
+      if (smartMode === 'unseen') query = query.eq('unseen', true);
+      if (smartMode === 'wrong') query = query.eq('unresolved', true);
+      const {data, error} = await query.order('shuffle_key').limit(limit);
+      if (error) throw error;
+      return data;
     }
 
-    if (subject !== 'all') {
-      query = query.eq('syllabus->>subject_id', subject);
+    let questions = await loadPool();
+    // Never widen an exhausted unseen session to unrelated lessons.
+    if (!questions.length && ancestry?.unitId && smartMode === 'all') {
+      questions = await loadPool(ancestry.unitId);
     }
-
-    if (classStd !== 'all') {
-      query = query.eq('syllabus->>class', classStd);
-    }
-
-    if (difficulty !== 'all') {
-      query = query.eq('difficulty', difficulty);
-    }
-
-    if (kind !== 'all') {
-      query = query.eq('kind', kind);
-    }
-
-    if (nodeId) {
-      const ancestry = await resolveSyllabusAncestry(supabase, nodeId);
-      const orFilter = buildSyllabusDiscoveryFilter(ancestry);
-      query = query.or(orFilter);
-    }
-
-    // Fetch user's saved mistake_vault question IDs (used for both 'wrong' filter and bookmark state)
-    const { data: userMistakes } = await supabase
-      .from('mistake_vault')
-      .select('question_id, is_resolved')
-      .eq('user_id', user.id);
-
-    const savedVaultSet = new Set(userMistakes?.map((m) => m.question_id) || []);
-    const unresolvedWrongIds = (userMistakes || [])
-      .filter((m) => !m.is_resolved)
-      .map((m) => m.question_id);
-
-    if (smartMode === 'wrong') {
-      if (unresolvedWrongIds.length === 0) {
-        return NextResponse.json({
-          questions: [],
-          total: 0,
-          filters: { subject, class: classStd, difficulty, nodeId, smartMode },
-        });
-      }
-      query = query.in('id', unresolvedWrongIds.slice(0, 150));
-    }
-
-    let seenQuestionSet: Set<string> | null = null;
-    if (smartMode === 'unseen') {
-      const { data: seenRows } = await supabase
-        .from('test_attempt_items')
-        .select('question_id')
-        .eq('user_id', user.id)
-        .eq('is_answered', true);
-      seenQuestionSet = new Set((seenRows || []).map((r) => r.question_id));
-    }
-
-    const fetchLimit = smartMode === 'unseen' ? Math.min(500, limit * 3) : limit;
-    query = query.order('id', { ascending: true }).limit(fetchLimit);
-
-    const { data: initialQuestions, error } = await query;
-    let questions = initialQuestions;
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    // Resilience Fallback: If 0 questions returned for a specific lesson node, discover questions from the parent Iyal/Unit
-    if ((!questions || questions.length === 0) && nodeId && smartMode !== 'wrong') {
-      const ancestry = await resolveSyllabusAncestry(supabase, nodeId);
-      if (ancestry.unitId) {
-        let fallbackQuery = supabase
-          .from('questions')
-          .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags')
-          .eq('is_archived', false)
-          .eq('workflow->>status', 'published')
-          .eq('syllabus->>unit_id', ancestry.unitId);
-
-        if (difficulty !== 'all') {
-          fallbackQuery = fallbackQuery.eq('difficulty', difficulty);
-        }
-        if (kind !== 'all') {
-          fallbackQuery = fallbackQuery.eq('kind', kind);
-        }
-
-        fallbackQuery = fallbackQuery.order('id', { ascending: true }).limit(fetchLimit);
-        const { data: fallbackQuestions } = await fallbackQuery;
-        if (fallbackQuestions && fallbackQuestions.length > 0) {
-          questions = fallbackQuestions;
-        }
-      }
-    }
-
-    if (seenQuestionSet && questions) {
-      questions = questions.filter((q) => !seenQuestionSet!.has(q.id)).slice(0, limit);
-    }
-
-    const questionsWithVaultStatus = (questions || []).map((q) => ({
-      ...q,
-      is_in_vault: savedVaultSet.has(q.id),
-    }));
 
     return NextResponse.json({
-      questions: questionsWithVaultStatus,
-      total: questionsWithVaultStatus.length,
+      questions,
+      total: questions.length,
       filters: {
         subject,
         class: classStd,
@@ -169,8 +84,27 @@ export async function GET(request: NextRequest) {
         smartMode,
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    console.error('Practice selection failed', err);
+    return NextResponse.json({ error: 'Unable to load practice questions.' }, { status: 500 });
   }
 }
 
+
+export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const {data: {user}} = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({error: 'Unauthorized'}, {status: 401});
+  const {data: profile} = await supabase.from('profiles').select('role, is_active').eq('id', user.id).single();
+  if (profile?.role !== 'learner' || !profile.is_active) {
+    return NextResponse.json({error: 'An active learner account is required.'}, {status: 403});
+  }
+  const body = await request.json().catch(() => null);
+  if (typeof body?.questionId !== 'string' || !body.questionId.trim()) {
+    return NextResponse.json({error: 'Question ID required'}, {status: 400});
+  }
+  const {error} = await supabase.from('practice_seen')
+    .upsert({user_id: user.id, question_id: body.questionId}, {ignoreDuplicates: true});
+  if (error) return NextResponse.json({error: 'Practice history not saved'}, {status: 500});
+  return NextResponse.json({success: true});
+}

@@ -32,6 +32,7 @@ const ADMIN_NAV = [
   { href: '/admin/questions', labelEn: 'Question Bank', labelTa: 'வினா வங்கி', icon: Database },
   { href: '/admin/questions/new', labelEn: 'Add Question', labelTa: 'வினா சேர்த்தல்', icon: PlusCircle },
   { href: '/admin/import', labelEn: 'Import Centre', labelTa: 'பதிவேற்ற மையம்', icon: UploadCloud },
+  { href: '/admin/quality', labelEn: 'Quality & Coverage', labelTa: 'தரம் & பாடத்திட்டம்', icon: ShieldAlert },
   { href: '/admin/verification', labelEn: 'Verification', labelTa: 'சரிபார்ப்பு', icon: CheckCircle2 },
   { href: '/admin/tests', labelEn: 'Test Management', labelTa: 'தேர்வு மேலாண்மை', icon: FileText },
   { href: '/admin/pyq', labelEn: 'PYQ Papers', labelTa: 'முந்தைய வினாத்தாள்கள்', icon: Clock },

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { fetchQuestionsByIds } from '@/lib/question-fetcher';
+import { normalizeOptionId } from '@/lib/option-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +106,10 @@ export async function POST(
       return NextResponse.json({ error: 'No questions found for this test' }, { status: 400 });
     }
 
+    if (items.some(item => !['A', 'B', 'C', 'D'].includes(normalizeOptionId(item.question_snapshot?.answer?.correct_option_id || item.question_snapshot?.answer?.correct_key)))) {
+      return NextResponse.json({ error: 'A question has an invalid answer key. Ask an admin to review this test.' }, { status: 409 });
+    }
+
     let correctCount = 0;
     let wrongCount = 0;
     let unansweredCount = 0;
@@ -118,10 +123,10 @@ export async function POST(
       const qId = item.question_id;
 
       // Lookup user's marked bubble (by question order or by question ID)
-      const userChoice = (answers[qOrder] || answers[String(qOrder)] || answers[qId] || '').toUpperCase().trim();
+      const userChoice = normalizeOptionId(answers[qOrder] || answers[String(qOrder)] || answers[qId] || '');
 
       const snapshot = item.question_snapshot || {};
-      const correctOptionId = (snapshot.answer?.correct_option_id || snapshot.answer?.correct_key || '').toUpperCase().trim();
+      const correctOptionId = normalizeOptionId(snapshot.answer?.correct_option_id || snapshot.answer?.correct_key);
       const marksPerQ = Number(snapshot.question_settings?.marks ?? 1.5);
       const negMarksPerQ = Number(snapshot.question_settings?.negative_marks ?? 0.0);
 
@@ -134,6 +139,7 @@ export async function POST(
         isAnswered = false;
         isCorrect = null;
       } else if (userChoice === 'E') {
+        unansweredCount++;
         // TNPSC Option E: Answer Not Known
         isAnswered = true;
         isCorrect = null;
