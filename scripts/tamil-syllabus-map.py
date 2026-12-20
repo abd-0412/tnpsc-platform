@@ -8,7 +8,7 @@ import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 
-MAPPER_RULE_VERSION = "3.0.0"
+MAPPER_RULE_VERSION = "3.1.0"
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -198,7 +198,7 @@ RULES = [
     ]),
     # Unit III: Writing Skills
     ("exam-ta-u3-writing", "ta-u3-sentence-skills", "ta-u3-sol-ozhungu", "high", [
-        r"சொற்களை ஒழுங்குபடுத்தி", r"சொற்றொடர் அமை", r"சரியான வரிசை", r"சொற்றொடரை முறைப்படுத்து",
+        r"சொற்களை ஒழுங்குபடுத்தி", r"சொற்றொடர் அமை", r"சொற்களை வரிசைப்படுத்து", r"சொற்றொடரை முறைப்படுத்து",
     ]),
     ("exam-ta-u3-writing", "ta-u3-sentence-skills", "ta-u3-thodar-vagaigal", "high", [
         r"செய்வினை", r"செயப்பாட்டு ?வினை", r"தன்வினை", r"பிறவினை", r"தொடர் வகை", r"பொருள்கோள்",
