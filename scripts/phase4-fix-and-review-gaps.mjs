@@ -110,18 +110,41 @@ function reviewQuestion(q) {
   return reasons;
 }
 
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildSeededBalancedTargets(total, seed = 20261220) {
+  const targets = [];
+  for (let i = 0; i < total; i++) targets.push(i % 4);
+  const rand = mulberry32(seed);
+  for (let i = targets.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [targets[i], targets[j]] = [targets[j], targets[i]];
+  }
+  return targets;
+}
+
 async function main() {
   const filePath = 'Prepared-Bank/1-Tamil_Phase3_Gap_Fill_Drafts.jsonl';
   const lines = fs.readFileSync(filePath, 'utf8').split('\n').filter((l) => l.trim());
   const questions = lines.map((l) => JSON.parse(l));
 
+  const targets = buildSeededBalancedTargets(questions.length, 20261220);
   const seenStems = new Set();
   const ready = [];
   const held = [];
   const keyCounts = { A: 0, B: 0, C: 0, D: 0 };
 
   questions.forEach((q, i) => {
-    const targetIdx = i % 4; // Exact 50 A, 50 B, 50 C, 50 D
+    const targetIdx = targets[i]; // Seeded randomized, exact 50 A, 50 B, 50 C, 50 D
     const red = redistributeOptions(q, targetIdx);
     if (!red.ok) throw new Error(`${q.id}: ${red.reason}`);
     keyCounts[red.newKey] += 1;

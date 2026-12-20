@@ -11,6 +11,7 @@ test('Phase 3/4 gap drafts have balanced A/B/C/D answer distribution and synchro
 
   const counts = { A: 0, B: 0, C: 0, D: 0 };
   const stems = new Set();
+  const keySeq = [];
 
   for (const line of lines) {
     const q = JSON.parse(line);
@@ -36,6 +37,7 @@ test('Phase 3/4 gap drafts have balanced A/B/C/D answer distribution and synchro
     assert.ok(key && key === q.answer?.correct_key, `${q.id} answer keys must match`);
     assert.ok(['A', 'B', 'C', 'D'].includes(key), `${q.id} key must be A/B/C/D`);
     counts[key] += 1;
+    keySeq.push(key);
 
     const taTexts = taOpts.map((o) => o.text.trim().toLowerCase());
     assert.equal(new Set(taTexts).size, 4, `${q.id} Tamil options must be distinct`);
@@ -54,6 +56,10 @@ test('Phase 3/4 gap drafts have balanced A/B/C/D answer distribution and synchro
   for (const k of ['A', 'B', 'C', 'D']) {
     assert.equal(counts[k], 50, `Expected 50 questions for option ${k}, got ${counts[k]}`);
   }
+
+  // Ensure answer positions are not a predictable repeating A,B,C,D cycle
+  const cycleMatches = keySeq.filter((k, idx) => k === ['A', 'B', 'C', 'D'][idx % 4]).length;
+  assert.ok(cycleMatches < 100, `Expected non-predictable answer sequence, got ${cycleMatches}/200 ABCD cycle matches`);
 });
 
 test('Controlled release packet separates ready (196) and held (4) questions cleanly', () => {
