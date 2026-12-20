@@ -64,7 +64,9 @@ for (const u of masterTaxonomy.units) {
 export default function AdminSyllabusMappingsPage() {
   const [statusFilter, setStatusFilter] = useState('needs_manual_review');
   const [trackFilter, setTrackFilter] = useState('official_exam');
+  const [viewMode, setViewMode] = useState<'individual' | 'grouped'>('grouped');
   const [mappings, setMappings] = useState<MappingRow[]>([]);
+  const [groups, setGroups] = useState<any[]>([]);
   const [coverage, setCoverage] = useState<CoverageRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -74,11 +76,12 @@ export default function AdminSyllabusMappingsPage() {
     setLoading(true);
     try {
       const res = await fetch(
-        `/api/admin/syllabus/mappings?status=${statusFilter}&track=${trackFilter}&coverage=true&limit=30`
+        `/api/admin/syllabus/mappings?status=${statusFilter}&track=${trackFilter}&coverage=true&grouped=true&limit=30`
       );
       const data = await res.json();
       if (res.ok) {
         setMappings(data.mappings || []);
+        setGroups(data.groups || []);
         setCoverage(data.coverage || []);
       }
     } finally {
@@ -107,6 +110,25 @@ export default function AdminSyllabusMappingsPage() {
       } else {
         const d = await res.json();
         alert(d.error || 'Action failed');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleBatch = async (groupKey: string, mappingIds: string[], action: 'batch_approve' | 'batch_reject') => {
+    setBusyId(groupKey);
+    try {
+      const res = await fetch('/api/admin/syllabus/mappings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, mapping_ids: mappingIds }),
+      });
+      if (res.ok) {
+        await loadData();
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Batch action failed');
       }
     } finally {
       setBusyId(null);
@@ -163,6 +185,25 @@ export default function AdminSyllabusMappingsPage() {
           <option value="textbook">Textbook Track</option>
           <option value="all">All Tracks</option>
         </select>
+
+        <div className="flex items-center gap-1 ml-auto">
+          <button
+            onClick={() => setViewMode('grouped')}
+            className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              viewMode === 'grouped' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400 border border-slate-800'
+            }`}
+          >
+            Grouped Batch Review ({groups.length})
+          </button>
+          <button
+            onClick={() => setViewMode('individual')}
+            className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              viewMode === 'individual' ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400 border border-slate-800'
+            }`}
+          >
+            Individual Queue ({mappings.length})
+          </button>
+        </div>
       </div>
 
       {/* Review Queue */}
@@ -171,6 +212,49 @@ export default function AdminSyllabusMappingsPage() {
           <div className="p-10 text-center text-xs text-slate-400 bg-slate-900 rounded-2xl border border-slate-800">
             Loading mapping review queue...
           </div>
+        ) : viewMode === 'grouped' ? (
+          groups.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-400 bg-slate-900 rounded-2xl border border-slate-800">
+              No mapping groups found for this filter.
+            </div>
+          ) : (
+            groups.map((g) => (
+              <div key={g.group_key} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-bold text-white">{g.node_title_ta}</div>
+                    <div className="text-[11px] font-mono text-slate-400">
+                      {g.syllabus_node_id} • confidence: {g.confidence} • method: {g.mapping_method} • {g.count} items
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBatch(g.group_key, g.mapping_ids, 'batch_approve')}
+                      disabled={busyId === g.group_key}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Approve Group ({g.count})
+                    </button>
+                    <button
+                      onClick={() => handleBatch(g.group_key, g.mapping_ids, 'batch_reject')}
+                      disabled={busyId === g.group_key}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Reject Group
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1.5 pl-3 border-l-2 border-slate-800">
+                  {(g.samples || []).map((s: any) => (
+                    <div key={s.question_id} className="text-xs text-slate-300">
+                      <span className="font-mono text-indigo-300 mr-2">{s.question_id}</span>
+                      <span>{s.text_ta}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          )
         ) : mappings.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-400 bg-slate-900 rounded-2xl border border-slate-800">
             No mappings found for this filter.
@@ -181,7 +265,26 @@ export default function AdminSyllabusMappingsPage() {
               m.questions?.texts?.ta?.question ||
               m.questions?.texts?.ta?.blocks?.[0]?.content ||
               '(No Tamil text)';
-            return (
+            const handleBatch = async (groupKey: string, mappingIds: string[], action: 'batch_approve' | 'batch_reject') => {
+    setBusyId(groupKey);
+    try {
+      const res = await fetch('/api/admin/syllabus/mappings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, mapping_ids: mappingIds }),
+      });
+      if (res.ok) {
+        await loadData();
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Batch action failed');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
               <div
                 key={m.id}
                 className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3"

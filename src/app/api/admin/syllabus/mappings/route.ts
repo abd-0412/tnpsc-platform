@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     const track = sp.get('track') || 'official_exam';
     const nodeId = sp.get('nodeId') || '';
     const includeCoverage = sp.get('coverage') === 'true';
+    const grouped = sp.get('grouped') === 'true';
     const limit = Math.min(100, Math.max(1, parseInt(sp.get('limit') || '30', 10) || 30));
 
     let query = supabase
@@ -158,7 +159,50 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ mappings: mappings || [], coverage });
+    let groups: any[] | undefined;
+    if (grouped) {
+      let gQuery = supabase
+        .from('question_syllabus_mappings')
+        .select(
+          'id, question_id, syllabus_node_id, track, confidence, mapping_method, verification_status, syllabus_nodes!inner(id, title_ta, title_en, node_origin), questions!inner(id, texts, workflow)'
+        )
+        .limit(500);
+      if (status !== 'all') gQuery = gQuery.eq('verification_status', status);
+      if (track !== 'all') gQuery = gQuery.eq('track', track);
+
+      const { data: gRows } = await gQuery;
+      const gMap = new Map<string, any>();
+      for (const r of gRows || []) {
+        const key = `${r.syllabus_node_id}::${r.confidence}::${r.mapping_method}`;
+        if (!gMap.has(key)) {
+          gMap.set(key, {
+            group_key: key,
+            syllabus_node_id: r.syllabus_node_id,
+            node_title_ta: (r.syllabus_nodes as any)?.title_ta || r.syllabus_node_id,
+            node_origin: (r.syllabus_nodes as any)?.node_origin || 'official',
+            confidence: r.confidence,
+            mapping_method: r.mapping_method,
+            verification_status: r.verification_status,
+            count: 0,
+            mapping_ids: [],
+            samples: [],
+          });
+        }
+        const g = gMap.get(key);
+        g.count += 1;
+        g.mapping_ids.push(r.id);
+        if (g.samples.length < 3) {
+          const q: any = r.questions;
+          g.samples.push({
+            question_id: r.question_id,
+            text_ta: q?.texts?.ta?.question || q?.texts?.ta?.blocks?.[0]?.content || '',
+          });
+        }
+      }
+      groups = Array.from(gMap.values()).sort((a, b) => b.count - a.count);
+    }
+
+    return NextResponse.json({ mappings: mappings || [], coverage, groups });
   } catch (err: any) {
     console.error('Error loading syllabus mappings:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -174,8 +218,37 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => null);
+    const action = body?.action; // 'approve' | 'correct' | 'reject' | 'batch_approve' | 'batch_reject'
+
+    if (action === 'batch_approve' || action === 'batch_reject') {
+      const ids = Array.isArray(body?.mapping_ids)
+        ? body.mapping_ids.filter((x: unknown) => typeof x === 'string' && x.trim())
+        : [];
+      if (ids.length === 0) {
+        return NextResponse.json({ error: 'mapping_ids array is required for batch actions.' }, { status: 400 });
+      }
+      const nextStatus = action === 'batch_approve' ? 'reviewed' : 'rejected';
+      const { data: batchUpdated, error: batchErr } = await supabase
+        .from('question_syllabus_mappings')
+        .update({
+          verification_status: nextStatus,
+          reviewed_by: auth.user.id,
+          reviewed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .in('id', ids.slice(0, 200))
+        .select('id, verification_status');
+
+      if (batchErr) {
+        return NextResponse.json({ error: batchErr.message }, { status: 500 });
+      }
+      return NextResponse.json({
+        updated_count: (batchUpdated || []).length,
+        verification_status: nextStatus,
+      });
+    }
+
     const id = typeof body?.id === 'string' ? body.id.trim() : '';
-    const action = body?.action; // 'approve' | 'correct' | 'reject'
     const newNodeId = typeof body?.syllabus_node_id === 'string' ? body.syllabus_node_id.trim() : '';
 
     if (!id || !['approve', 'correct', 'reject'].includes(action)) {

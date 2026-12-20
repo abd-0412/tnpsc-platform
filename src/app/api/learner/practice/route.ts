@@ -4,6 +4,7 @@ import {
   resolveSyllabusAncestry,
   buildSyllabusDiscoveryFilter,
   resolveMappedQuestionIds,
+  isOfficialGeneralTamilNode,
 } from '@/lib/syllabus-discovery';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest) {
     const kind = searchParams.get('kind') || 'all';
     const nodeId = searchParams.get('nodeId') || '';
     const examId = searchParams.get('examId') || 'all';
+    const provisional = searchParams.get('provisional') === 'true';
     const pyqOnly = searchParams.get('pyqOnly') === 'true';
     const smartMode = searchParams.get('smartMode') || 'all'; // 'all' | 'unseen' | 'wrong'
     const limitParam = searchParams.get('limit');
@@ -54,8 +56,13 @@ export async function GET(request: NextRequest) {
       limit = nodeId ? 250 : 100;
     }
 
+    const officialTamil = isOfficialGeneralTamilNode(nodeId);
     const ancestry = nodeId ? await resolveSyllabusAncestry(supabase, nodeId) : null;
-    const mappedIds = ancestry ? await resolveMappedQuestionIds(supabase, ancestry, examId) : [];
+    const mappedIds = ancestry
+      ? await resolveMappedQuestionIds(supabase, ancestry, examId, {
+          mode: officialTamil ? (provisional ? 'provisional' : 'confirmed') : 'all',
+        })
+      : [];
 
     function applyBaseFilters(query: any) {
       if (pyqOnly) query = query.or('previous_year->>is_pyq.eq.true,previous_year->>is_previous_year.eq.true');
@@ -86,15 +93,18 @@ export async function GET(request: NextRequest) {
         return data || [];
       }
 
-      // Dual-track discovery: filter by syllabus BEFORE sorting & limiting
+      // Official General Tamil nodes strictly use mappedIds (reviewed or provisional high-confidence)
+      // and NEVER fall back to legacy syllabus->>subject_id or unitId widening.
       const byId = new Map<string, any>();
 
-      const legacyQuery = applyBaseFilters(
-        supabase.from('practice_pool').select(selectCols).or(buildSyllabusDiscoveryFilter(ancestry))
-      );
-      const { data: legacyData, error: legacyErr } = await legacyQuery.order('shuffle_key').limit(limit);
-      if (legacyErr) throw legacyErr;
-      for (const row of legacyData || []) byId.set(row.id, row);
+      if (!officialTamil) {
+        const legacyQuery = applyBaseFilters(
+          supabase.from('practice_pool').select(selectCols).or(buildSyllabusDiscoveryFilter(ancestry))
+        );
+        const { data: legacyData, error: legacyErr } = await legacyQuery.order('shuffle_key').limit(limit);
+        if (legacyErr) throw legacyErr;
+        for (const row of legacyData || []) byId.set(row.id, row);
+      }
 
       if (mappedIds.length > 0) {
         const CHUNK = 100;
@@ -115,8 +125,8 @@ export async function GET(request: NextRequest) {
     }
 
     let questions = await loadPool();
-    // Never widen an exhausted unseen session to unrelated lessons.
-    if (!questions.length && ancestry?.unitId && smartMode === 'all') {
+    // Never widen an exhausted unseen session or an official General Tamil track to unrelated lessons.
+    if (!questions.length && !officialTamil && ancestry?.unitId && smartMode === 'all') {
       questions = await loadPool(ancestry.unitId);
     }
 

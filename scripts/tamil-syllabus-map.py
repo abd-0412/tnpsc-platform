@@ -8,7 +8,7 @@ import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 
-MAPPER_RULE_VERSION = "2.0.0"
+MAPPER_RULE_VERSION = "3.0.0"
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -76,7 +76,7 @@ RULES = [
         r"pendrive", r"printer", r"keyboard", r"computer", r"பயன்பாட்டில் உள்ள ஆங்கில",
         r"ஆங்கிலச் ?சொல்லுக்கு நேரான",
     ]),
-    # Unit IV: Technical Terms
+    # Unit IV: Technical Terms (including 11th/12th glossary lessons)
     ("exam-ta-u4-technical", "ta-u4-kalaichol", "ta-u4-science-med-it", "high", [
         r"கலைச்சொல்", r"கலைச் ?சொல்", r"இணையான தமிழ்ச் ?சொல்", r"ஆங்கிலச் ?சொல்லுக்கான தமிழ்",
         r"technical term", r"search engine", r"nautical mile", r"allergy", r"migration",
@@ -120,12 +120,14 @@ RULES = [
     ("exam-ta-u7-literature", "ta-u7-tamil-scholars-service", "ta-u7-pavanar-pope-veeramamunivar", "high", [
         r"தேவநேய", r"பாவாணர்", r"அகரமுதலி", r"பெருஞ்சித்திரனார்", r"பாவலரேறு",
         r"ஜி\.?யு\.?போப்", r"வீரமாமுனிவர்", r"தேம்பாவணி", r"சதுரகராதி", r"தென்மொழி", r"தமிழ்ச்சிட்டு",
+        r"std-10-i1-l2", r"தமிழ்ச்சொல் வளம்",
     ]),
     ("exam-ta-u7-literature", "ta-u7-tamil-sanror", "ta-u7-sanror-13", "high", [
         r"பாவேந்தர்", r"பாரதிதாசன்", r"டி\.?கே\.?சி", r"சிதம்பரனாதர்", r"குன்றக்குடி",
         r"கண்ணதாசன்", r"காயிதே மில்லத்", r"தாரா ?பாரதி", r"வேலுநாச்சியார்",
         r"பட்டுக்கோட்டை", r"முடியரசன்", r"தமிழ் ?ஒளி", r"உருத்திரங்கண்ணனார்",
         r"கி\.?வா\.?ஜ", r"நாமக்கல் கவிஞர்", r"வெ\.?ராமலிங்கனார்", r"கல்யாணசுந்தரம்",
+        r"poetry_puratchikkavi",
     ]),
     # Unit I: Grammar (Eluthu & Sol)
     ("exam-ta-u1-grammar", "ta-u1-eluthu", "ta-u1-eluthu-pirithu-serthu", "high", [
@@ -213,19 +215,23 @@ RULES = [
     ("exam-ta-u3-writing", "ta-u3-marabu-tamil", "ta-u3-niruthal-kuriyidu", "high", [
         r"நிறுத்தற்குறி", r"நிறுத்தல் குறியீடு", r"கால்புள்ளி", r"அரைப்புள்ளி", r"முக்கால்புள்ளி", r"முற்றுப்புள்ளி", r"வியப்புக்குறி", r"வினாக்குறி",
     ]),
-    # Editorial broader grammar (Porul, Yappu, Ani, Ilakkana Kurippu)
+    # Editorial broader grammar (Porul, Yappu, Ani, Ilakkana Kurippu, Nannool, 11th/12th grammar lessons)
     ("exam-ta-u1-grammar", "ta-u1-editorial-general-grammar", None, "medium", [
         r"அணி", r"உவமையணி", r"உருவக", r"தற்குறிப்பேற்ற", r"யாப்பு", r"வெண்பா", r"ஆசிரியப்பா",
         r"இலக்கணக் குறிப்பு", r"அளபெடை", r"தொகைநிலை", r"வேற்றுமை", r"வழு", r"வழாநிலை", r"திணை", r"துறை",
-        r"பொருள் இலக்கணம்", r"அகத்திணை", r"புறத்திணை",
+        r"பொருள் இலக்கணம்", r"அகத்திணை", r"புறத்திணை", r"poem_nannool_paayiram", r"grammar_",
+        r"meyppaattiyal", r"thonmam_grammar", r"kuriyeedu_grammar", r"naalvagai_poruthangal", r"porul_mayakkam",
     ]),
-    # Editorial broader literature (Sangam, Epics, Bhakti, Modern Authors)
+    # Editorial broader literature (Sangam, Epics, Bhakti, 11th/12th prose & poetry lessons)
     ("exam-ta-u7-literature", "ta-u7-editorial-broader-literature", None, "medium", [
         r"சிலப்பதிகாரம்", r"மணிமேகலை", r"சீவக ?சிந்தாமணி", r"கம்பராமாயணம்", r"பெரியபுராணம்",
         r"புறநானூறு", r"அகநானூறு", r"குறுந்தொகை", r"நற்றிணை", r"கலித்தொகை", r"பரிபாடல்",
         r"திருமுருகாற்றுப்படை", r"மலைபடுகடாம்", r"நெடுநல்வாடை", r"பட்டினப்பாலை",
         r"தேவாரம்", r"திருவாசகம்", r"திவ்யப்பிரபந்தம்", r"ஆண்டாள்", r"பாரதியார்",
         r"தொல்காப்பியம்", r"நன்னூல்", r"சீறாப்புராணம்", r"இரட்சணிய", r"மருமக்கள் வழி", r"மனோன்மணீயம்",
+        r"prose_thanjai_periyakovil", r"prose_thozhar_jeeva", r"prose_thamizhaga_kalvi_varalaaru",
+        r"prose_anandarangar_naatkurippu", r"silappathikaram_arangetru", r"perumazhaikaalam",
+        r"madarasapattinam", r"nadigar_thilagam", r"thiraimozhi", r"supplementary_",
     ]),
 ]
 

@@ -117,7 +117,14 @@ export async function resolveSyllabusAncestry(
   return ancestry;
 }
 
+export function isOfficialGeneralTamilNode(nodeId: string): boolean {
+  if (!nodeId) return false;
+  return nodeId === 'exam-tamil-100' || nodeId.startsWith('exam-ta-') || nodeId.startsWith('ta-u');
+}
+
 // Maps TNPSC/Samacheer syllabus node IDs to question `syllabus->>subject_id` values
+// Note: exam-tamil-100 is intentionally NOT mapped here so legacy subject_id='general_tamil'
+// cannot bypass official-track mapping eligibility (reviewed / provisional).
 const NODE_TO_SUBJECT_IDS: Record<string, string[]> = {
   'exam-gs': ['indian_polity', 'history', 'geography', 'economics', 'general_science', 'ethics', 'tn_history', 'general_studies'],
   'ss-samacheer': ['indian_polity', 'history', 'geography', 'economics', 'ethics'],
@@ -133,7 +140,6 @@ const NODE_TO_SUBJECT_IDS: Record<string, string[]> = {
   'ss-economics': ['economics'],
   'exam-gs-u6-tn-culture': ['tn_history', 'ethics'],
   'ss-ethics': ['ethics'],
-  'exam-tamil-100': ['general_tamil'],
   'exam-aptitude': ['aptitude'],
   'sub-aptitude': ['aptitude'],
 };
@@ -303,18 +309,25 @@ export function buildSyllabusDiscoveryFilter(ancestry: NodeAncestry): string {
   return clauses.join(',');
 }
 
+export type MappingEligibilityMode = 'confirmed' | 'provisional' | 'all';
+
 /**
  * Resolves question IDs mapped via the dual-track `question_syllabus_mappings` table
- * for a syllabus node and all its descendants, optionally filtered by exam applicability.
+ * for a syllabus node and all its descendants, enforcing mapping eligibility mode:
+ * - 'confirmed': ONLY manually reviewed (`verification_status = 'reviewed'`)
+ * - 'provisional': `reviewed` OR (`auto_proposed` AND `confidence = 'high'`)
+ * - 'all': all non-rejected mappings (for textbook/legacy tracks)
  */
 export async function resolveMappedQuestionIds(
   supabase: SupabaseClient,
   ancestry: NodeAncestry,
-  examId?: string | null
+  examId?: string | null,
+  options?: { mode?: MappingEligibilityMode }
 ): Promise<string[]> {
   const ids = ancestry.descendantIds.length > 0 ? ancestry.descendantIds : [ancestry.targetNodeId];
   if (ids.length === 0) return [];
 
+  const mode: MappingEligibilityMode = options?.mode || 'all';
   const CHUNK_SIZE = 80;
   const collected = new Set<string>();
 
@@ -323,8 +336,17 @@ export async function resolveMappedQuestionIds(
     let query = supabase
       .from('question_syllabus_mappings')
       .select('question_id')
-      .in('syllabus_node_id', chunk)
-      .neq('verification_status', 'rejected');
+      .in('syllabus_node_id', chunk);
+
+    if (mode === 'confirmed') {
+      query = query.eq('verification_status', 'reviewed');
+    } else if (mode === 'provisional') {
+      query = query.or(
+        'verification_status.eq.reviewed,and(verification_status.eq.auto_proposed,confidence.eq.high)'
+      );
+    } else {
+      query = query.neq('verification_status', 'rejected');
+    }
 
     if (examId && examId !== 'all') {
       query = query.contains('exam_ids', [examId]);
@@ -332,7 +354,6 @@ export async function resolveMappedQuestionIds(
 
     const { data, error } = await query;
     if (error) {
-      // Gracefully fall back if table is not present or inaccessible
       console.warn('question_syllabus_mappings lookup skipped:', error.message);
       return [];
     }

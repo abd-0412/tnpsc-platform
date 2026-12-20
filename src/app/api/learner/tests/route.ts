@@ -4,6 +4,7 @@ import {
   resolveSyllabusAncestry,
   buildSyllabusDiscoveryFilter,
   resolveMappedQuestionIds,
+  isOfficialGeneralTamilNode,
 } from '@/lib/syllabus-discovery';
 import { fetchQuestionsByIds } from '@/lib/question-fetcher';
 
@@ -193,26 +194,32 @@ export async function POST(request: NextRequest) {
       testTitleTa = title_ta || `${node?.title_ta || 'பாடத்திட்டம்'} - மாதிரித் தேர்வு`;
       testTitleEn = title_en || `${node?.title_en || 'Syllabus'} - Practice Test`;
 
-      // Find all published questions matching syllabus (legacy + dual-track mappings)
+      const officialTamil = isOfficialGeneralTamilNode(syllabus_node_id);
+      const provisional = body?.provisional === true;
+      if (!examId && typeof body?.exam_id === 'string') examId = body.exam_id;
       const ancestry = await resolveSyllabusAncestry(supabase, syllabus_node_id);
-      const orFilter = buildSyllabusDiscoveryFilter(ancestry);
-      const mappedIds = await resolveMappedQuestionIds(supabase, ancestry, examId);
-
-      const { data: qData, error: qErr } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('is_archived', false)
-        .eq('workflow->>status', 'published')
-        .or(orFilter)
-        .order('id', { ascending: true })
-        .limit(500);
-
-      if (qErr) {
-        return NextResponse.json({ error: qErr.message }, { status: 500 });
-      }
+      const mappedIds = await resolveMappedQuestionIds(supabase, ancestry, examId, {
+        mode: officialTamil ? (provisional ? 'provisional' : 'confirmed') : 'all',
+      });
 
       const deduped = new Map<string, any>();
-      for (const q of qData || []) deduped.set(q.id, q);
+
+      if (!officialTamil) {
+        const orFilter = buildSyllabusDiscoveryFilter(ancestry);
+        const { data: qData, error: qErr } = await supabase
+          .from('questions')
+          .select('*')
+          .eq('is_archived', false)
+          .eq('workflow->>status', 'published')
+          .or(orFilter)
+          .order('id', { ascending: true })
+          .limit(500);
+
+        if (qErr) {
+          return NextResponse.json({ error: qErr.message }, { status: 500 });
+        }
+        for (const q of qData || []) deduped.set(q.id, q);
+      }
 
       if (mappedIds.length > 0) {
         const mappedRows = await fetchQuestionsByIds(supabase, mappedIds.slice(0, 500));
@@ -225,8 +232,8 @@ export async function POST(request: NextRequest) {
 
       targetQuestions = Array.from(deduped.values());
 
-      // Hierarchical Fallback: If 0 questions specific to this node, discover from parent unit / term / class
-      if (targetQuestions.length === 0 && ancestry.unitId) {
+      // Hierarchical Fallback only for non-official-Tamil (textbook) nodes
+      if (!officialTamil && targetQuestions.length === 0 && ancestry.unitId) {
         const { data: unitQ } = await supabase
           .from('questions')
           .select('*')

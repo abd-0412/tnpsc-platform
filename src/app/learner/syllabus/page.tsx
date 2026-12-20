@@ -52,6 +52,7 @@ export default function LearnerSyllabusExplorerPage() {
   });
   const [expandedIyals, setExpandedIyals] = useState<Record<string, boolean>>({});
   const [selectedExamId, setSelectedExamId] = useState<'group_4' | 'group_2' | 'group_2a'>('group_4');
+  const [provisionalMode, setProvisionalMode] = useState<boolean>(false);
   const [expandedUnits, setExpandedUnits] = useState<Record<string, boolean>>({
     'exam-gs-u4-polity': true,
     'exam-ta-u1-grammar': true,
@@ -69,6 +70,7 @@ export default function LearnerSyllabusExplorerPage() {
           dynamic_mode: true,
           syllabus_node_id: nodeId,
           exam_id: activeTrack === 'exam_syllabus' ? selectedExamId : undefined,
+          provisional: activeTrack === 'exam_syllabus' ? provisionalMode : undefined,
           title_ta: titleTa,
           title_en: titleEn,
         }),
@@ -710,6 +712,18 @@ export default function LearnerSyllabusExplorerPage() {
                   {lang === 'en' ? ex.en : ex.ta}
                 </button>
               ))}
+              <button
+                onClick={() => setProvisionalMode((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  provisionalMode
+                    ? 'bg-indigo-600 text-white border-indigo-400'
+                    : 'bg-slate-950/70 text-emerald-300 border-emerald-500/40 hover:border-emerald-400'
+                }`}
+              >
+                {provisionalMode
+                  ? t('தற்காலிகப் பயிற்சி முறை (Provisional: High-Confidence)', 'Provisional Practice (High-Confidence Auto-Proposed)')
+                  : t('உறுதிப்படுத்தப்பட்ட முறை (Reviewed Only)', 'Confirmed Mode (Reviewed Only)')}
+              </button>
             </div>
           </div>
 
@@ -728,7 +742,7 @@ export default function LearnerSyllabusExplorerPage() {
 
                   <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                     <Link
-                      href={`/learner/practice?nodeId=${sub.id}&type=subject&title=${encodeURIComponent(lang === 'en' ? sub.title_en : sub.title_ta)}`}
+                      href={`/learner/practice?nodeId=${sub.id}&examId=${selectedExamId}&provisional=${provisionalMode}&type=subject&title=${encodeURIComponent(lang === 'en' ? sub.title_en : sub.title_ta)}`}
                       prefetch={false}
                       className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition-all"
                     >
@@ -792,7 +806,7 @@ export default function LearnerSyllabusExplorerPage() {
 
                           <div className="flex items-center gap-2 shrink-0">
                             <Link
-                              href={`/learner/practice?nodeId=${unit.id}&type=unit&title=${encodeURIComponent(lang === 'en' ? unit.title_en : unit.title_ta)}`}
+                              href={`/learner/practice?nodeId=${unit.id}&examId=${selectedExamId}&provisional=${provisionalMode}&type=unit&title=${encodeURIComponent(lang === 'en' ? unit.title_en : unit.title_ta)}`}
                               prefetch={false}
                               className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-all"
                             >
@@ -850,7 +864,7 @@ export default function LearnerSyllabusExplorerPage() {
 
                                     <div className="flex items-center gap-2 shrink-0">
                                       <Link
-                                        href={`/learner/practice?nodeId=${topic.id}&examId=${selectedExamId}&type=topic&title=${encodeURIComponent(lang === 'en' ? topic.title_en : topic.title_ta)}`}
+                                        href={`/learner/practice?nodeId=${topic.id}&examId=${selectedExamId}&provisional=${provisionalMode}&type=topic&title=${encodeURIComponent(lang === 'en' ? topic.title_en : topic.title_ta)}`}
                                         prefetch={false}
                                         className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition-all"
                                       >
@@ -896,7 +910,7 @@ export default function LearnerSyllabusExplorerPage() {
                                           </div>
                                           <div className="flex items-center gap-1.5 shrink-0">
                                             <Link
-                                              href={`/learner/practice?nodeId=${st.id}&examId=${selectedExamId}&type=subtopic&title=${encodeURIComponent(lang === 'en' ? st.title_en : st.title_ta)}`}
+                                              href={`/learner/practice?nodeId=${st.id}&examId=${selectedExamId}&provisional=${provisionalMode}&type=subtopic&title=${encodeURIComponent(lang === 'en' ? st.title_en : st.title_ta)}`}
                                               prefetch={false}
                                               className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold"
                                             >

@@ -134,6 +134,8 @@ function PracticeSession() {
   const { lang, setLang, t } = useLanguage();
 
   const nodeIdParam = searchParams.get('nodeId') ||'';
+  const examIdParam = searchParams.get('examId') ||'';
+  const provisionalParam = searchParams.get('provisional') ==='true';
   const nodeTitleParam = searchParams.get('title') ||'';
   const initialSmartMode = searchParams.get('smartMode');
 
@@ -183,6 +185,8 @@ function PracticeSession() {
   try {
   const params = new URLSearchParams();
   if (nodeIdParam) params.set('nodeId', nodeIdParam);
+  if (examIdParam) params.set('examId', examIdParam);
+  if (provisionalParam) params.set('provisional', 'true');
   if (selectedSubject !=='all') params.set('subject', selectedSubject);
   if (selectedClass !=='all') params.set('class', selectedClass);
   if (selectedDifficulty !=='all') params.set('difficulty', selectedDifficulty);
@@ -213,7 +217,7 @@ function PracticeSession() {
   } finally {
   if (requestId === latestRequest.current) setLoading(false);
   }
-  }, [nodeIdParam, selectedSubject, selectedClass, selectedDifficulty, pyqOnly, smartMode, limitChoice]);
+  }, [nodeIdParam, examIdParam, provisionalParam, selectedSubject, selectedClass, selectedDifficulty, pyqOnly, smartMode, limitChoice]);
 
   useEffect(() => {
   loadQuestions();
