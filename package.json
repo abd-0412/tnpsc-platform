@@ -25,7 +25,12 @@
     "test:grading": "node --test scripts/test-grading.test.mjs",
     "test:phase4": "node --test scripts/phase4-gap-drafts.test.mjs",
     "test:gs-polity": "node --test scripts/gs-phase2-polity.test.mjs",
-    "verify:release": "npm run test:phase1 && npm run test:phase2 && npm run test:hybrid && npm run test:release && npm run test:grading && npm run test:phase4 && npm run test:gs-polity && tsc --noEmit",
+    "test:gs-pipeline": "node --test scripts/gs-pipeline.test.mjs",
+    "gs:index-books": "python -X utf8 scripts/gs-textbook-index.py build",
+    "gs:search-source": "python -X utf8 scripts/gs-textbook-index.py search",
+    "gs:validate-batch": "node scripts/gs-batch-pipeline.mjs --validate",
+    "gs:import-drafts": "node scripts/gs-batch-pipeline.mjs --import-drafts",
+    "verify:release": "npm run test:phase1 && npm run test:phase2 && npm run test:hybrid && npm run test:release && npm run test:grading && npm run test:phase4 && npm run test:gs-polity && npm run test:gs-pipeline && tsc --noEmit",
     "review:high-risk": "python -X utf8 scripts/high-risk-review.py && python -X utf8 scripts/review-release.py",
     "review:syllabus": "python -X utf8 scripts/review-release.py && python -X utf8 scripts/syllabus-audit.py"
   },
