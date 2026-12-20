@@ -5,6 +5,7 @@ import {
   buildSyllabusDiscoveryFilter,
   resolveMappedQuestionIds,
   isOfficialGeneralTamilNode,
+  isOfficialGSOrAptitudeNode,
 } from '@/lib/syllabus-discovery';
 
 export const dynamic = 'force-dynamic';
@@ -57,10 +58,11 @@ export async function GET(request: NextRequest) {
     }
 
     const officialTamil = isOfficialGeneralTamilNode(nodeId);
+    const officialTrack = officialTamil || isOfficialGSOrAptitudeNode(nodeId);
     const ancestry = nodeId ? await resolveSyllabusAncestry(supabase, nodeId) : null;
     const mappedIds = ancestry
       ? await resolveMappedQuestionIds(supabase, ancestry, examId, {
-          mode: officialTamil ? (provisional ? 'provisional' : 'confirmed') : 'all',
+          mode: officialTrack ? (provisional ? 'provisional' : 'confirmed') : 'all',
         })
       : [];
 
@@ -93,11 +95,11 @@ export async function GET(request: NextRequest) {
         return data || [];
       }
 
-      // Official General Tamil nodes strictly use mappedIds (reviewed or provisional high-confidence)
+      // Official syllabus nodes strictly use mappedIds (reviewed or provisional high-confidence)
       // and NEVER fall back to legacy syllabus->>subject_id or unitId widening.
       const byId = new Map<string, any>();
 
-      if (!officialTamil) {
+      if (!officialTrack) {
         const legacyQuery = applyBaseFilters(
           supabase.from('practice_pool').select(selectCols).or(buildSyllabusDiscoveryFilter(ancestry))
         );
@@ -125,8 +127,8 @@ export async function GET(request: NextRequest) {
     }
 
     let questions = await loadPool();
-    // Never widen an exhausted unseen session or an official General Tamil track to unrelated lessons.
-    if (!questions.length && !officialTamil && ancestry?.unitId && smartMode === 'all') {
+    // Never widen an exhausted unseen session or an official syllabus track to unrelated lessons.
+    if (!questions.length && !officialTrack && ancestry?.unitId && smartMode === 'all') {
       questions = await loadPool(ancestry.unitId);
     }
 

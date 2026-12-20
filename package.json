@@ -24,7 +24,8 @@
     "test:release": "node --test scripts/review-release.test.mjs",
     "test:grading": "node --test scripts/test-grading.test.mjs",
     "test:phase4": "node --test scripts/phase4-gap-drafts.test.mjs",
-    "verify:release": "npm run test:phase1 && npm run test:phase2 && npm run test:hybrid && npm run test:release && npm run test:grading && npm run test:phase4 && tsc --noEmit",
+    "test:gs-polity": "node --test scripts/gs-phase2-polity.test.mjs",
+    "verify:release": "npm run test:phase1 && npm run test:phase2 && npm run test:hybrid && npm run test:release && npm run test:grading && npm run test:phase4 && npm run test:gs-polity && tsc --noEmit",
     "review:high-risk": "python -X utf8 scripts/high-risk-review.py && python -X utf8 scripts/review-release.py",
     "review:syllabus": "python -X utf8 scripts/review-release.py && python -X utf8 scripts/syllabus-audit.py"
   },

@@ -51,7 +51,7 @@ export default function LearnerSyllabusExplorerPage() {
     'std-6th-term-3': false,
   });
   const [expandedIyals, setExpandedIyals] = useState<Record<string, boolean>>({});
-  const [selectedExamId, setSelectedExamId] = useState<'group_4' | 'group_2' | 'group_2a'>('group_4');
+  const [selectedExamId, setSelectedExamId] = useState<'group_4' | 'group_2' | 'group_2a' | 'group_1'>('group_4');
   const [provisionalMode, setProvisionalMode] = useState<boolean>(false);
   const [expandedUnits, setExpandedUnits] = useState<Record<string, boolean>>({
     'exam-gs-u4-polity': true,
@@ -699,6 +699,7 @@ export default function LearnerSyllabusExplorerPage() {
                 { id: 'group_4', ta: 'குரூப் 4 (Code 496)', en: 'Group IV (Code 496)' },
                 { id: 'group_2', ta: 'குரூப் 2 முதல்நிலை (Code 495)', en: 'Group II Prelims (Code 495)' },
                 { id: 'group_2a', ta: 'குரூப் 2A முதல்நிலை (Code 495)', en: 'Group IIA Prelims (Code 495)' },
+                { id: 'group_1', ta: 'குரூப் 1 முதல்நிலை (Code 497)', en: 'Group I Prelims (Code 497)' },
               ] as const).map((ex) => (
                 <button
                   key={ex.id}
@@ -728,7 +729,9 @@ export default function LearnerSyllabusExplorerPage() {
           </div>
 
           <div className="space-y-6">
-            {examSubjects.map((sub) => (
+            {examSubjects
+              .filter((sub) => !sub.exam_ids || sub.exam_ids.length === 0 || sub.exam_ids.includes(selectedExamId))
+              .map((sub) => (
               <div key={sub.id} className="p-6 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-4">
                   <div>
@@ -774,7 +777,9 @@ export default function LearnerSyllabusExplorerPage() {
                 {/* Units List with Expandable Topics */}
                 <div className="space-y-3">
                   {sub.children?.map((unit) => {
-                    const topics = unit.children || [];
+                    const topics = (unit.children || []).filter(
+                      (tp) => !tp.exam_ids || tp.exam_ids.length === 0 || tp.exam_ids.includes(selectedExamId)
+                    );
                     const isUnitExpanded = !!expandedUnits[unit.id];
 
                     return (

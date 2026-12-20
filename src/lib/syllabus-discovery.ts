@@ -122,6 +122,18 @@ export function isOfficialGeneralTamilNode(nodeId: string): boolean {
   return nodeId === 'exam-tamil-100' || nodeId.startsWith('exam-ta-') || nodeId.startsWith('ta-u');
 }
 
+export function isOfficialGSOrAptitudeNode(nodeId: string): boolean {
+  if (!nodeId) return false;
+  return (
+    nodeId === 'exam-gs' ||
+    nodeId === 'exam-aptitude' ||
+    nodeId.startsWith('exam-gs-') ||
+    nodeId.startsWith('exam-apt-') ||
+    nodeId.startsWith('gs-u') ||
+    nodeId.startsWith('apt-u')
+  );
+}
+
 // Maps TNPSC/Samacheer syllabus node IDs to question `syllabus->>subject_id` values
 // Note: exam-tamil-100 is intentionally NOT mapped here so legacy subject_id='general_tamil'
 // cannot bypass official-track mapping eligibility (reviewed / provisional).

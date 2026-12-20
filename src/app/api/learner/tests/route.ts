@@ -5,6 +5,7 @@ import {
   buildSyllabusDiscoveryFilter,
   resolveMappedQuestionIds,
   isOfficialGeneralTamilNode,
+  isOfficialGSOrAptitudeNode,
 } from '@/lib/syllabus-discovery';
 import { fetchQuestionsByIds } from '@/lib/question-fetcher';
 
@@ -194,17 +195,18 @@ export async function POST(request: NextRequest) {
       testTitleTa = title_ta || `${node?.title_ta || 'பாடத்திட்டம்'} - மாதிரித் தேர்வு`;
       testTitleEn = title_en || `${node?.title_en || 'Syllabus'} - Practice Test`;
 
-      const officialTamil = isOfficialGeneralTamilNode(syllabus_node_id);
+      const officialTrack =
+        isOfficialGeneralTamilNode(syllabus_node_id) || isOfficialGSOrAptitudeNode(syllabus_node_id);
       const provisional = body?.provisional === true;
       if (!examId && typeof body?.exam_id === 'string') examId = body.exam_id;
       const ancestry = await resolveSyllabusAncestry(supabase, syllabus_node_id);
       const mappedIds = await resolveMappedQuestionIds(supabase, ancestry, examId, {
-        mode: officialTamil ? (provisional ? 'provisional' : 'confirmed') : 'all',
+        mode: officialTrack ? (provisional ? 'provisional' : 'confirmed') : 'all',
       });
 
       const deduped = new Map<string, any>();
 
-      if (!officialTamil) {
+      if (!officialTrack) {
         const orFilter = buildSyllabusDiscoveryFilter(ancestry);
         const { data: qData, error: qErr } = await supabase
           .from('questions')
@@ -232,8 +234,8 @@ export async function POST(request: NextRequest) {
 
       targetQuestions = Array.from(deduped.values());
 
-      // Hierarchical Fallback only for non-official-Tamil (textbook) nodes
-      if (!officialTamil && targetQuestions.length === 0 && ancestry.unitId) {
+      // Hierarchical Fallback only for non-official (textbook) nodes
+      if (!officialTrack && targetQuestions.length === 0 && ancestry.unitId) {
         const { data: unitQ } = await supabase
           .from('questions')
           .select('*')
