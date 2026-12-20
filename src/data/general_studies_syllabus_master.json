@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0.0",
+  "syllabus_versions": {
+    "group_4": { "code": "496", "date": "2024-12-12", "gs_questions": 75, "gs_standard": "SSLC", "aptitude_questions": 25, "aptitude_standard": "SSLC", "pdf": "Syllabus/GR IV Syllabus.pdf" },
+    "group_2": { "code": "495", "date": "2024-12-12", "gs_questions": 75, "gs_standard": "Degree", "aptitude_questions": 25, "aptitude_standard": "SSLC", "pdf": "Syllabus/GR II IIA Prelims Syllabus.pdf" },
+    "group_2a": { "code": "495", "date": "2024-12-12", "gs_questions": 75, "gs_standard": "Degree", "aptitude_questions": 25, "aptitude_standard": "SSLC", "pdf": "Syllabus/GR II IIA Prelims Syllabus.pdf" },
+    "group_1": { "code": "497", "date": "2024-12-16", "gs_questions": 175, "gs_standard": "Degree", "aptitude_questions": 25, "aptitude_standard": "SSLC", "pdf": "Syllabus/GR I Prelims Syllabus.pdf" }
+  },
+  "part_a_general_studies": {
+    "id": "exam-gs",
+    "parent_id": null,
+    "level": "subject",
+    "node_origin": "official",
+    "title_ta": "பகுதி அ: பொது அறிவு",
+    "title_en": "Part A: General Studies",
+    "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+    "units": [
+      {
+        "id": "exam-gs-u1-science",
+        "unit_number": 1,
+        "title_ta": "அலகு I: பொது அறிவியல்",
+        "title_en": "Unit I: General Science",
+        "weights_by_exam": { "group_4": 5, "group_2": 5, "group_2a": 5, "group_1": 10 },
+        "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+        "topics": [
+          { "id": "gs-u1-scientific-temper", "title_ta": "அறிவியல் அறிவு மற்றும் அறிவியல் உணர்வு", "title_en": "Scientific Knowledge, Temper & Reasoning", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u1-physics", "title_ta": "இயற்பியல்: பேரண்டம், இயக்கவியல், மின்னியல், காந்தவியல், ஒளி, ஒலி, வெப்பம், அணுக்கரு, லேசர் & மின்னணுவியல்", "title_en": "Physics: Universe, Mechanics, Electricity, Magnetism, Light, Sound, Heat, Nuclear, LASER & Electronics", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u1-chemistry", "title_ta": "வேதியியல்: தனிமங்கள், சேர்மங்கள், அமிலங்கள், காரங்கள், உப்புகள், பெட்ரோலியம், உரங்கள் & பூச்சிக்கொல்லிகள்", "title_en": "Chemistry: Elements, Compounds, Acids, Bases, Salts, Petroleum, Fertilizers, Pesticides & Metallurgy", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u1-biology", "title_ta": "உயிரியல்: உயிரின வகைப்பாடு, பரிணாமம், மரபியல், உடலியங்கியல், உணவியல், சுகாதாரம் & மனித நோய்கள்", "title_en": "Biology: Classification, Evolution, Genetics, Physiology, Nutrition, Health & Human Diseases", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u1-env-ca", "title_ta": "சுற்றுச்சூழல், சூழலியல், அண்மைக்கால கண்டுபிடிப்புகள் & நடப்பு நிகழ்வுகள்", "title_en": "Environment, Ecology, Latest Inventions & Current Affairs", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] }
+        ]
+      },
+      {
+        "id": "exam-gs-u2-geography",
+        "unit_number": 2,
+        "title_ta": "அலகு II: இந்தியாவின் புவியியல்",
+        "title_en": "Unit II: Geography of India",
+        "weights_by_exam": { "group_4": 5, "group_2": 5, "group_2a": 5, "group_1": 10 },
+        "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+        "topics": [
+          { "id": "gs-u2-physical-climate", "title_ta": "அமைவிடம், இயற்கை அமைவுகள், பருவமழை, வானிலை, காலநிலை, நீர் வளங்கள் & ஆறுகள்", "title_en": "Location, Physical Features, Monsoon, Rainfall, Weather, Climate, Water Resources & Rivers", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u2-resources-agri", "title_ta": "மண், கனிம வளங்கள், காடு, வன உயிரினம், வேளாண் முறைகள், போக்குவரத்து & தகவல் தொடர்பு", "title_en": "Soil, Minerals, Natural Resources, Forest, Wildlife, Agriculture, Transport & Communication", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u2-social-geo", "title_ta": "சமூகப் புவியியல்: மக்கள்தொகை அடர்த்தி, பரவல், இனம், மொழிக் குழுக்கள் & பழங்குடிகள்", "title_en": "Social Geography: Population Density & Distribution, Race, Language Groups & Tribes", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u2-disaster-env", "title_ta": "இயற்கைப் பேரிடர், பேரிடர் மேலாண்மை, சுற்றுச்சூழல் மாசு, பருவநிலை மாற்றம், பசுமை ஆற்றல், புவியியல் அடையாளங்கள் & நடப்பு நிகழ்வுகள்", "title_en": "Natural Calamities, Disaster Management, Pollution, Climate Change, Green Energy, Geographical Landmarks & Current Affairs", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] }
+        ]
+      },
+      {
+        "id": "exam-gs-u3-history",
+        "unit_number": 3,
+        "title_ta": "அலகு III: இந்தியாவின் வரலாறு, பண்பாடு மற்றும் இந்திய தேசிய இயக்கம்",
+        "title_en": "Unit III: History, Culture of India and Indian National Movement",
+        "weights_by_exam": { "group_4": 10, "group_2": 10, "group_2a": 10, "group_1": 25 },
+        "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+        "topics": [
+          { "id": "gs-u3-ancient-medieval", "title_ta": "சிந்து சமவெளி நாகரிகம், குப்தர்கள், தில்லி சுல்தான்கள், முகலாயர்கள், மராத்தியர்கள், விஜயநகர-பாமினி & தென் இந்திய வரலாறு", "title_en": "Indus Valley, Guptas, Delhi Sultans, Mughals, Marathas, Vijayanagara-Bahmani & South Indian History", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u3-inm-leaders", "title_ta": "தேசிய மறுமலர்ச்சி, தொடக்க கால எழுச்சிகள், இந்திய தேசிய காங்கிரஸ், தலைவர்கள் (அம்பேத்கர், பகத்சிங், பாரதியார், வ.உ.சி, நேரு, காமராசர், காந்தி, ஆசாத், பெரியார், இராஜாஜி, போஸ், தாகூர், முத்துலட்சுமி அம்மையார், மூவலூர் இராமாமிர்தம்)", "title_en": "National Renaissance, Early Uprisings, INC & National Leaders", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u3-freedom-struggle", "title_ta": "விடுதலைப் போராட்ட நிலைகள், அகிம்சை, புரட்சிகர இயக்கங்கள், தமிழ்நாட்டுப் போராட்டங்கள், வகுப்புவாதம் & தேசப்பிரிவினை", "title_en": "Modes of Agitation, Non-Violence, Revolutionary Movements, Communalism & Partition", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u3-indian-culture", "title_ta": "இந்திய சமூகப் பண்பாட்டு வரலாறு, வேற்றுமையில் ஒற்றுமை, மதச்சார்பற்ற நாடு & ஆளுமைகள்", "title_en": "Indian Socio-Cultural History, Unity in Diversity, Secular State & Eminent Personalities", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u3-gr1-symbols-sports-books", "title_ta": "தேசிய சின்னங்கள், செய்திகளில் இடம்பெற்ற ஆளுமைகள்/இடங்கள், விளையாட்டு, நூல்களும் ஆசிரியர்களும் & நடப்பு நிகழ்வுகள்", "title_en": "National Symbols, Personalities & Places in News, Sports, Books & Authors (Group I Explicit)", "applicable_exams": ["group_1"] }
+        ]
+      },
+      {
+        "id": "exam-gs-u4-polity",
+        "unit_number": 4,
+        "title_ta": "அலகு IV: இந்திய ஆட்சியியல்",
+        "title_en": "Unit IV: Indian Polity",
+        "weights_by_exam": { "group_4": 15, "group_2": 15, "group_2a": 15, "group_1": 40 },
+        "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+        "topics": [
+          { "id": "gs-u4-constitution-preamble", "title_ta": "இந்திய அரசியலமைப்பு, முகவுரை, முக்கிய கூறுகள், ஒன்றியம், மாநிலம் & யூனியன் பிரதேசங்கள்", "title_en": "Constitution of India, Preamble, Salient Features, Union, State & UT", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u4-citizenship-fr-fd-dpsp", "title_ta": "குடியுரிமை, அடிப்படை உரிமைகள், அடிப்படைக் கடமைகள் & அரசின் நெறிமுறைக் கோட்பாடுகள்", "title_en": "Citizenship, Fundamental Rights, Fundamental Duties & DPSP", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u4-union-state-exec-leg", "title_ta": "ஒன்றிய நிர்வாகம், நாடாளுமன்றம், மாநில நிர்வாகம் & சட்டமன்றம்", "title_en": "Union Executive & Parliament, State Executive & Legislature", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u4-local-federalism", "title_ta": "உள்ளாட்சி அமைப்புகள், பஞ்சாயத்து ராஜ், கூட்டாட்சி & மத்திய-மாநில உறவுகள்", "title_en": "Local Governments, Panchayat Raj, Spirit of Federalism & Centre-State Relations", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u4-elections-judiciary", "title_ta": "தேர்தல், இந்திய நீதி அமைப்புகள் & சட்டத்தின் ஆட்சி", "title_en": "Elections, Judiciary in India & Rule of Law", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u4-corruption-rights-parties", "title_ta": "ஊழல் தடுப்பு, லோக்பால்/லோக் ஆயுக்தா, தகவல் உரிமை, பெண்கள் அதிகாரம், நுகர்வோர் பாதுகாப்பு, மனித உரிமைகள், அரசியல் கட்சிகள் & நடப்பு நிகழ்வுகள்", "title_en": "Anti-Corruption, Lokpal/Lokayukta, RTI, Women Empowerment, Consumer Forums, Human Rights, Political Parties & Current Affairs", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] }
+        ]
+      },
+      {
+        "id": "exam-gs-u5-economy",
+        "unit_number": 5,
+        "title_ta": "அலகு V: இந்தியப் பொருளாதாரம் மற்றும் தமிழ்நாட்டில் வளர்ச்சி நிர்வாகம்",
+        "title_en": "Unit V: Indian Economy and Development Administration in Tamil Nadu",
+        "weights_by_exam": { "group_4": 20, "group_2": 20, "group_2a": 20, "group_1": 50 },
+        "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+        "topics": [
+          { "id": "gs-u5-indian-economy-macro", "title_ta": "இந்தியப் பொருளாதார இயல்பு, ஐந்தாண்டு திட்டம், நிதி ஆயோக், வருவாய், RBI, நிதி/பணவியல் கொள்கை, நிதி ஆணையம் & GST", "title_en": "Nature of Indian Economy, Five-Year Plans, NITI Aayog, RBI, Fiscal/Monetary Policy, Finance Commission & GST", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u5-sectors-social-issues", "title_ta": "வேலைவாய்ப்பு, நிலச்சீர்திருத்தம், வேளாண்மை, தொழில் வளர்ச்சி, ஊரக நலன், மக்கள்தொகை, கல்வி, நலவாழ்வு & வறுமை", "title_en": "Employment, Land Reforms, Agriculture, Industry, Rural Welfare, Population, Education, Health & Poverty", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u5-tn-dev-social-justice", "title_ta": "தமிழ்நாட்டின் மனிதவளக் குறியீடுகள், சமூக நீதி, இடஒதுக்கீடு, நலத்திட்டங்கள், பொருளாதாரப் போக்குகள் & சமூக நல்லிணக்கம்", "title_en": "TN HDI, Social Justice, Reservation Policy, Welfare Schemes, Economic Trends & Social Harmony", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u5-tn-governance-egov", "title_ta": "தமிழ்நாடு கல்வி/நலவாழ்வு, புவியியல் தாக்கம், சாதனைகள், மின்னாளுமை, பொது விநியோகம் & நடப்பு நிகழ்வுகள்", "title_en": "TN Education/Health Systems, Geographic Impact, E-Governance, Public Delivery Systems & Current Affairs", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] }
+        ]
+      },
+      {
+        "id": "exam-gs-u6-tn-culture",
+        "unit_number": 6,
+        "title_ta": "அலகு VI: தமிழ்நாட்டின் வரலாறு, பண்பாடு, மரபு மற்றும் சமூக–அரசியல் இயக்கங்கள்",
+        "title_en": "Unit VI: History, Culture, Heritage and Socio-Political Movements of Tamil Nadu",
+        "weights_by_exam": { "group_4": 20, "group_2": 20, "group_2a": 20, "group_1": 40 },
+        "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+        "topics": [
+          { "id": "gs-u6-tamil-society-lit", "title_ta": "தமிழ் சமுதாய வரலாறு, தொல்லியல் கண்டுபிடிப்புகள் & சங்க காலம் முதல் இக்காலம் வரையிலான தமிழ் இலக்கிய வரலாறு", "title_en": "History of Tamil Society, Archaeological Discoveries & Tamil Literature (Sangam to Contemporary)", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u6-thirukkural", "title_ta": "திருக்குறள்: மதச்சார்பற்ற இலக்கியம், அன்றாட வாழ்வியல், மானுடத் தாக்கம், மாறாத விழுமியங்கள் & தத்துவக் கோட்பாடுகள்", "title_en": "Thirukkural: Secular Literature, Everyday Relevance, Universal Values & Philosophical Content", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u6-tn-freedom-struggle", "title_ta": "விடுதலைப் போராட்டத்தில் தமிழ்நாட்டின் பங்கு, தொடக்க கால கிளர்ச்சிகள் & பெண்களின் பங்கு", "title_en": "Role of Tamil Nadu in Freedom Struggle, Early Agitations & Role of Women", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] },
+          { "id": "gs-u6-socio-political-movements", "title_ta": "19-20ஆம் நூற்றாண்டு சமூக-அரசியல் இயக்கங்கள்: நீதிக்கட்சி, பகுத்தறிவு, சுயமரியாதை, திராவிட இயக்கம், பெரியார் & அண்ணா", "title_en": "19th-20th Century Socio-Political Movements: Justice Party, Self-Respect, Dravidian Movement, Periyar & Anna", "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"] }
+        ]
+      }
+    ]
+  },
+  "part_b_aptitude": {
+    "id": "exam-aptitude",
+    "parent_id": null,
+    "level": "subject",
+    "node_origin": "official",
+    "title_ta": "பகுதி ஆ: திறனறிவும் மனக்கணக்கு நுண்ணறிவும் (பத்தாம் வகுப்புத் தரம்)",
+    "title_en": "Part B: Aptitude and Mental Ability (SSLC Standard)",
+    "weights_by_exam": { "group_4": 25, "group_2": 25, "group_2a": 25, "group_1": 25 },
+    "applicable_exams": ["group_4", "group_2", "group_2a", "group_1"],
+    "units": [
+      {
+        "id": "exam-apt-u1-arithmetic",
+        "unit_number": 1,
+        "question_weight": 15,
+        "title_ta": "அலகு I: திறனறிவு",
+        "title_en": "Unit I: Aptitude",
+        "topics": [
+          { "id": "apt-u1-simplification", "title_ta": "சுருக்குதல்", "title_en": "Simplification" },
+          { "id": "apt-u1-percentage", "title_ta": "விழுக்காடு", "title_en": "Percentage" },
+          { "id": "apt-u1-hcf-lcm", "title_ta": "மீப்பெரு பொதுக் காரணி (HCF) & மீச்சிறு பொது மடங்கு (LCM)", "title_en": "HCF and LCM" },
+          { "id": "apt-u1-ratio", "title_ta": "விகிதம் மற்றும் விகிதாச்சாரம்", "title_en": "Ratio and Proportion" },
+          { "id": "apt-u1-si-ci", "title_ta": "தனிவட்டி & கூட்டு வட்டி", "title_en": "Simple Interest & Compound Interest" },
+          { "id": "apt-u1-area-volume", "title_ta": "பரப்பு & கொள்ளளவு", "title_en": "Area & Volume" },
+          { "id": "apt-u1-time-work", "title_ta": "காலம் மற்றும் வேலை", "title_en": "Time and Work" }
+        ]
+      },
+      {
+        "id": "exam-apt-u2-reasoning",
+        "unit_number": 2,
+        "question_weight": 10,
+        "title_ta": "அலகு II: காரணவியல்",
+        "title_en": "Unit II: Reasoning",
+        "topics": [
+          { "id": "apt-u2-logical", "title_ta": "தருக்கக் காரணவியல்", "title_en": "Logical Reasoning" },
+          { "id": "apt-u2-puzzles-dice", "title_ta": "புதிர்கள் & பகடை", "title_en": "Puzzles & Dice" },
+          { "id": "apt-u2-visual", "title_ta": "காட்சிக் காரணவியல்", "title_en": "Visual Reasoning" },
+          { "id": "apt-u2-alpha-number-series", "title_ta": "எண் எழுத்துக் காரணவியல் & எண் வரிசை", "title_en": "Alpha Numeric Reasoning & Number Series" }
+        ]
+      }
+    ]
+  }
+}
