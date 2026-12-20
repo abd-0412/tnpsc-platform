@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { resolveSyllabusAncestry, buildSyllabusDiscoveryFilter } from '@/lib/syllabus-discovery';
+import {
+  resolveSyllabusAncestry,
+  buildSyllabusDiscoveryFilter,
+  resolveMappedQuestionIds,
+} from '@/lib/syllabus-discovery';
 import { fetchQuestionsByIds } from '@/lib/question-fetcher';
 
 export const dynamic = 'force-dynamic';
@@ -189,9 +193,10 @@ export async function POST(request: NextRequest) {
       testTitleTa = title_ta || `${node?.title_ta || 'பாடத்திட்டம்'} - மாதிரித் தேர்வு`;
       testTitleEn = title_en || `${node?.title_en || 'Syllabus'} - Practice Test`;
 
-      // Find all published questions matching syllabus including broad scopes
+      // Find all published questions matching syllabus (legacy + dual-track mappings)
       const ancestry = await resolveSyllabusAncestry(supabase, syllabus_node_id);
       const orFilter = buildSyllabusDiscoveryFilter(ancestry);
+      const mappedIds = await resolveMappedQuestionIds(supabase, ancestry, examId);
 
       const { data: qData, error: qErr } = await supabase
         .from('questions')
@@ -206,7 +211,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: qErr.message }, { status: 500 });
       }
 
-      targetQuestions = qData || [];
+      const deduped = new Map<string, any>();
+      for (const q of qData || []) deduped.set(q.id, q);
+
+      if (mappedIds.length > 0) {
+        const mappedRows = await fetchQuestionsByIds(supabase, mappedIds.slice(0, 500));
+        for (const q of mappedRows) {
+          if (q && q.is_archived === false && q.workflow?.status === 'published') {
+            deduped.set(q.id, q);
+          }
+        }
+      }
+
+      targetQuestions = Array.from(deduped.values());
 
       // Hierarchical Fallback: If 0 questions specific to this node, discover from parent unit / term / class
       if (targetQuestions.length === 0 && ancestry.unitId) {

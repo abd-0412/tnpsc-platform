@@ -1,0 +1,955 @@
+{
+  "schema_version": "1.0.0",
+  "syllabus_version": "2024-12-12",
+  "publication_date": "2024-12-12",
+  "standard": "SSLC (10th Standard)",
+  "total_questions": 100,
+  "applicable_exams": ["group_4", "group_2", "group_2a"],
+  "excluded_exams": [
+    {
+      "exam_id": "group_1",
+      "reason": "Group I Prelims (Code 497, 16.12.2024) has only General Studies (175 Qs) + Aptitude & Mental Ability (25 Qs); no General Tamil MCQ paper."
+    },
+    {
+      "exam_id": "group_1_2_2a_mains",
+      "reason": "Compulsory Tamil Eligibility Test in Mains (GR I II IIA Tamil Syllabus.pdf) is descriptive (விரிந்துரைக்கும் வகை) and separate from the Prelims/Group IV MCQ syllabus."
+    }
+  ],
+  "official_sources": [
+    {
+      "exam": "Group II & IIA Prelims",
+      "code": "495",
+      "date": "2024-12-12",
+      "local_pdf": "Syllabus/GR II IIA Prelims Syllabus.pdf",
+      "official_portal": "https://www.tnpsc.gov.in"
+    },
+    {
+      "exam": "Group IV",
+      "code": "496",
+      "date": "2024-12-12",
+      "local_pdf": "Syllabus/GR IV Syllabus.pdf",
+      "official_portal": "https://www.tnpsc.gov.in"
+    }
+  ],
+  "root": {
+    "id": "exam-tamil-100",
+    "parent_id": null,
+    "level": "subject",
+    "node_origin": "official",
+    "title_ta": "பொதுத் தமிழ் (பத்தாம் வகுப்புத் தரம் - 100 வினாக்கள்)",
+    "title_en": "General Tamil (SSLC Standard - 100 Questions)",
+    "applicable_exams": ["group_4", "group_2", "group_2a"],
+    "syllabus_version": "2024-12-12",
+    "source_reference": "TNPSC Code 495 (Part C) & Code 496 (Part C), Dated 12.12.2024",
+    "display_order": 1,
+    "is_active": true
+  },
+  "units": [
+    {
+      "id": "exam-ta-u1-grammar",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 1,
+      "question_weight": 25,
+      "title_ta": "அலகு I: இலக்கணம்",
+      "title_en": "Unit I: Grammar",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit I (25 Questions)",
+      "display_order": 1,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u1-eluthu",
+          "parent_id": "exam-ta-u1-grammar",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "எழுத்து இலக்கணம்",
+          "title_en": "Orthography & Phonology (Eluthu)",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit I - எழுத்து",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u1-eluthu-pirithu-serthu",
+              "parent_id": "ta-u1-eluthu",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "பிரித்து எழுதுதல் – சேர்த்து எழுதுதல் – சந்திப்பிழை",
+              "title_en": "Splitting, Combining Words & Sandhi Error Correction",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - எழுத்து: பிரித்து எழுதுதல் – சேர்த்து எழுதுதல் – சந்திப்பிழை",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-eluthu-kuril-nedil",
+              "parent_id": "ta-u1-eluthu",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "குறில், நெடில் வேறுபாடு",
+              "title_en": "Short vs Long Vowel Distinction (Kuril / Nedil)",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - எழுத்து: குறில், நெடில் வேறுபாடு",
+              "display_order": 2,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-eluthu-mayangoli",
+              "parent_id": "ta-u1-eluthu",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "லகர, ளகர, ழகர வேறுபாடு; னகர, ணகர வேறுபாடு; ரகர, றகர வேறுபாடு",
+              "title_en": "Confusable Consonants (La/La/Zha, Na/Na, Ra/Ra Distinction)",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - எழுத்து: லகர, ளகர, ழகர / னகர, ணகர / ரகர, றகர வேறுபாடு",
+              "display_order": 3,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-eluthu-inaveluthu",
+              "parent_id": "ta-u1-eluthu",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "இனவெழுத்துகள் அறிதல்",
+              "title_en": "Identifying Cognate Letters (Inaveluthukal)",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - எழுத்து: இனவெழுத்துகள் அறிதல்",
+              "display_order": 4,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-eluthu-suttu-vina",
+              "parent_id": "ta-u1-eluthu",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "சுட்டு எழுத்துகள் – வினா எழுத்துகள்",
+              "title_en": "Demonstrative & Interrogative Letters (Suttu & Vina)",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - எழுத்து: சுட்டு எழுத்துகள் – வினா எழுத்துகள்",
+              "display_order": 5,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-eluthu-orumai-panmai",
+              "parent_id": "ta-u1-eluthu",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஒருமைப் பன்மை அறிதல்",
+              "title_en": "Singular and Plural Forms",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - எழுத்து: ஒருமைப் பன்மை அறிதல்",
+              "display_order": 6,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u1-sol",
+          "parent_id": "exam-ta-u1-grammar",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "சொல் இலக்கணம்",
+          "title_en": "Morphology & Word Grammar (Sol)",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit I - சொல்",
+          "display_order": 2,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u1-sol-verchol",
+              "parent_id": "ta-u1-sol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "வேர்ச்சொல் அறிதல் மற்றும் வேர்ச்சொல்லில் இருந்து வினைமுற்று, வினையெச்சம், வினையாலணையும் பெயர், பெயரெச்சம் வகை அறிதல்",
+              "title_en": "Root Words & Derived Verb/Noun Forms (Vinaimutru, Vinayecham, Vinayalanaiyum Peyar, Peyarecham)",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - சொல்: வேர்ச்சொல் & வகை அறிதல்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-sol-ayarchol-thamizhchol",
+              "parent_id": "ta-u1-sol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "அயற்சொல் – தமிழ்ச்சொல்",
+              "title_en": "Loanwords vs Pure Tamil Equivalents",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - சொல்: அயற்சொல் – தமிழ்ச்சொல்",
+              "display_order": 2,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-sol-ethirchol-vinaichol",
+              "parent_id": "ta-u1-sol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "எதிர்ச்சொல் – வினைச்சொல்",
+              "title_en": "Antonyms & Verb Identification",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - சொல்: எதிர்ச்சொல் – வினைச்சொல்",
+              "display_order": 3,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-sol-eluthu-otru-pizhai",
+              "parent_id": "ta-u1-sol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "எழுத்துப் பிழை, ஒற்றுப்பிழை அறிதல்",
+              "title_en": "Spelling & Vallinam Doubling (Otru) Error Detection",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - சொல்: எழுத்துப் பிழை, ஒற்றுப்பிழை அறிதல்",
+              "display_order": 4,
+              "is_active": true
+            },
+            {
+              "id": "ta-u1-sol-irandu-vinaichol",
+              "parent_id": "ta-u1-sol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "இரண்டு வினைச் சொற்களின் வேறுபாடு அறிதல்",
+              "title_en": "Distinguishing Paired Verbs",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit I - சொல்: இரண்டு வினைச் சொற்களின் வேறுபாடு அறிதல்",
+              "display_order": 5,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u1-editorial-general-grammar",
+          "parent_id": "exam-ta-u1-grammar",
+          "level": "topic",
+          "node_origin": "editorial_practice",
+          "title_ta": "கூடுதல் இலக்கணப் பயிற்சி (பொருள், யாப்பு, அணி, இலக்கணக் குறிப்பு)",
+          "title_en": "Editorial Practice: Classical Grammar (Porul, Yappu, Ani & Ilakkana Kurippu)",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Editorial practice grouping for textbook grammar not explicitly itemized in 2024-12-12 Unit I",
+          "display_order": 3,
+          "is_active": true,
+          "subtopics": []
+        }
+      ]
+    },
+    {
+      "id": "exam-ta-u2-vocab",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 2,
+      "question_weight": 15,
+      "title_ta": "அலகு II: சொல்லகராதி",
+      "title_en": "Unit II: Vocabulary",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit II (15 Questions)",
+      "display_order": 2,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u2-part-i",
+          "parent_id": "exam-ta-u2-vocab",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "(i) சொல் பொருள், எதிர்ச்சொல், ஓரெழுத்து ஒரு மொழி, அகர வரிசை & வழக்கு",
+          "title_en": "(i) Antonyms, Single-Letter Words, Alphabetical Order, Synonyms & Usage",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit II (i)",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u2-ethirchol",
+              "parent_id": "ta-u2-part-i",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "எதிர்ச்சொல்லை எடுத்தெழுதுதல்",
+              "title_en": "Selecting Antonyms",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (i) - எதிர்ச்சொல்லை எடுத்தெழுதுதல்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-orezhuthu-orumozhi",
+              "parent_id": "ta-u2-part-i",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஓரெழுத்து ஒரு மொழி, உரிய பொருளைக் கண்டறிதல்",
+              "title_en": "Single-Letter Words & Their Meanings",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (i) - ஓரெழுத்து ஒரு மொழி",
+              "display_order": 2,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-oruporul-panmozhi",
+              "parent_id": "ta-u2-part-i",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஒருபொருள் தரும் பல சொற்கள் & ஒருபொருள் பன்மொழி & இருபொருள் குறிக்கும் சொற்கள்",
+              "title_en": "Synonyms, Pleonasm & Homonyms",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (i) - ஒருபொருள் தரும் பல சொற்கள் / பன்மொழி / இருபொருள்",
+              "display_order": 3,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-porundha-sol",
+              "parent_id": "ta-u2-part-i",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "பொருந்தா சொல்லைக் கண்டறிதல்",
+              "title_en": "Odd One Out",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (i) - பொருந்தா சொல்லைக் கண்டறிதல்",
+              "display_order": 4,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-agara-varisai",
+              "parent_id": "ta-u2-part-i",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "அகர வரிசைப்படி சொற்களைச் சீர்செய்தல்",
+              "title_en": "Alphabetical Ordering of Words",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (i) - அகர வரிசைப்படி சொற்களைச் சீர்செய்தல்",
+              "display_order": 5,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-sollum-porulum",
+              "parent_id": "ta-u2-part-i",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "பேச்சு வழக்கு, எழுத்து வழக்கு; சொல்லும் பொருளும் அறிதல்; இணையான வேறு சொல் அறிதல்",
+              "title_en": "Colloquial vs Written Usage, Word Meanings & Equivalents",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (i) - பேச்சு வழக்கு, எழுத்து வழக்கு, சொல்லும் பொருளும்",
+              "display_order": 6,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u2-part-ii",
+          "parent_id": "exam-ta-u2-vocab",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "(ii) கோடிட்ட இடம், மரூஉ, பிழை திருத்தம் & தூய தமிழ்ச் சொற்கள்",
+          "title_en": "(ii) Cloze Blanks, Maruvu Place Names, Error Correction & Pure Tamil",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit II (ii)",
+          "display_order": 2,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u2-koditta-idam",
+              "parent_id": "ta-u2-part-ii",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "கோடிட்ட இடத்தில் சரியான சொல்லைத் தேர்ந்தெடுத்து எழுதுதல் & பொருத்தமான பொருளைத் தெரிவு செய்தல்",
+              "title_en": "Fill in the Blanks & Contextual Meaning Selection",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (ii) - கோடிட்ட இடம் & பொருத்தமான பொருள்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-maruvu-pizhai",
+              "parent_id": "ta-u2-part-ii",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஊர்ப் பெயர்களின் மரூஉ, பிழை திருத்துக (ஒரு–ஓர்), தூய தமிழ்ச் சொற்களை இணைத்தல்",
+              "title_en": "Place-Name Contractions (Maruvu), Oru/Oar Correction & Colloquial-to-Pure Tamil",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (ii) - மரூஉ, பிழை திருத்துக, தூய தமிழ்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u2-part-iii",
+          "parent_id": "exam-ta-u2-vocab",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "(iii) தொடர் பிழை திருத்தம், இணைப்புச் சொற்கள் & பல பொருள் தரும் சொல்",
+          "title_en": "(iii) Spoken-Sentence Correction, Connectors & Polysemy",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit II (iii)",
+          "display_order": 3,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u2-pechu-pizhai-inaippu",
+              "parent_id": "ta-u2-part-iii",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "பேச்சு வழக்குத் தொடர் பிழை திருத்தம், சொற்களை இணைத்தல் & அடைப்புக்குள் உள்ள சொல் சேர்த்தல்",
+              "title_en": "Spoken Sentence Correction & Discourse Connectors",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (iii) - பேச்சு வழக்குத் தொடர் & இணைப்புச் சொற்கள்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u2-porul-orezhuthu-pala-porul",
+              "parent_id": "ta-u2-part-iii",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "பொருள் தரும் ஓர் எழுத்து & பல பொருள் தரும் ஒரு சொல்",
+              "title_en": "Meaningful Single Letters & Many-Words-One-Meaning",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit II (iii) - பொருள் தரும் ஓர் எழுத்து & பல பொருள்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exam-ta-u3-writing",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 3,
+      "question_weight": 15,
+      "title_ta": "அலகு III: எழுதும் திறன்",
+      "title_en": "Unit III: Writing Skills",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit III (15 Questions)",
+      "display_order": 3,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u3-sentence-skills",
+          "parent_id": "exam-ta-u3-writing",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "(i) சொற்றொடர் அமைத்தல், தொடர் வகைகள் & ஒருமைப் பன்மை பிழை",
+          "title_en": "(i) Sentence Ordering, Sentence Types & Agreement",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit III (i)",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u3-sol-ozhungu",
+              "parent_id": "ta-u3-sentence-skills",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "சொற்களை ஒழுங்குபடுத்திச் சொற்றொடர் அமைத்தல்",
+              "title_en": "Sentence Rearrangement",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit III (i) - சொற்களை ஒழுங்குபடுத்திச் சொற்றொடர் அமைத்தல்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u3-thodar-vagaigal",
+              "parent_id": "ta-u3-sentence-skills",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "தொடர் வகைகள் – செய்வினை, செயப்பாட்டு வினை – தன்வினை, பிறவினை",
+              "title_en": "Sentence & Voice Types (Active/Passive, Intransitive/Causative)",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit III (i) - தொடர் வகைகள்",
+              "display_order": 2,
+              "is_active": true
+            },
+            {
+              "id": "ta-u3-thodar-orumai-panmai",
+              "parent_id": "ta-u3-sentence-skills",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஒருமைப் பன்மை பிழையறிந்து சரியான தொடரறிதல்",
+              "title_en": "Subject-Verb Number Agreement in Sentences",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit III (i) - ஒருமைப் பன்மை பிழையறிந்து சரியான தொடரறிதல்",
+              "display_order": 3,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u3-marabu-tamil",
+          "parent_id": "exam-ta-u3-writing",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "(ii) மரபுத் தமிழ் & நிறுத்தல் குறியீடுகள்",
+          "title_en": "(ii) Idiomatic Tamil Usage (Marabu) & Punctuation",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit III (ii)",
+          "display_order": 2,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u3-thinai-paal-kaalam",
+              "parent_id": "ta-u3-marabu-tamil",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "திணை மரபு, பால் மரபு, காலம்",
+              "title_en": "Class (Thinai), Gender (Paal) & Tense (Kaalam) Agreement",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit III (ii) - திணை மரபு, பால் மரபு, காலம்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u3-ilamai-oli-vinai-thogai",
+              "parent_id": "ta-u3-marabu-tamil",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "இளமைப் பெயர், ஒலிமரபு, வினைமரபு, தொகை மரபு",
+              "title_en": "Young Ones, Animal Sounds, Verb & Collective Idioms",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit III (ii) - இளமைப் பெயர், ஒலிமரபு, வினைமரபு, தொகை மரபு",
+              "display_order": 2,
+              "is_active": true
+            },
+            {
+              "id": "ta-u3-niruthal-kuriyidu",
+              "parent_id": "ta-u3-marabu-tamil",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "நிறுத்தல் குறியீடுகள் (கால்புள்ளி, அரைப்புள்ளி, முக்கால்புள்ளி, முற்றுப்புள்ளி, வியப்புக்குறி, வினாக்குறி)",
+              "title_en": "Punctuation Marks Usage",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit III (ii) - நிறுத்தல் குறியீடுகள்",
+              "display_order": 3,
+              "is_active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exam-ta-u4-technical",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 4,
+      "question_weight": 10,
+      "title_ta": "அலகு IV: கலைச் சொற்கள்",
+      "title_en": "Unit IV: Technical Terms",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit IV (10 Questions)",
+      "display_order": 4,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u4-kalaichol",
+          "parent_id": "exam-ta-u4-technical",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "பல்துறை சார்ந்த கலைச் சொற்களுக்கு நேரான தமிழ்ச் சொற்கள்",
+          "title_en": "Multidisciplinary Technical & Scientific Terminology in Tamil",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit IV - கலைச் சொற்கள்",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u4-science-med-it",
+              "parent_id": "ta-u4-kalaichol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "அறிவியல், மருத்துவம், தொழில்நுட்பம், தகவல் தொழில்நுட்பம் & ஊடகக் கலைச்சொற்கள்",
+              "title_en": "Science, Medicine, Technology, IT & Media Terms",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit IV - அறிவியல், மருத்துவம், தொழில்நுட்பம், ஊடகம், IT",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u4-edu-mgmt-law-geo",
+              "parent_id": "ta-u4-kalaichol",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "கல்வி, மேலாண்மை, சட்டம் & புவியியல் கலைச்சொற்கள்",
+              "title_en": "Education, Management, Law & Geography Terms",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit IV - கல்வி, மேலாண்மை, சட்டம், புவியியல்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exam-ta-u5-reading",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 5,
+      "question_weight": 15,
+      "title_ta": "அலகு V: வாசித்தல் – புரிந்து கொள்ளும் திறன்",
+      "title_en": "Unit V: Reading Comprehension",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit V (15 Questions)",
+      "display_order": 5,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u5-passage-comprehension",
+          "parent_id": "exam-ta-u5-reading",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "பத்தி வினாக்கள், செய்தித்தாள், தலையங்கம், அரசுச் செய்திகள் & ஆவணப் புரிதல்",
+          "title_en": "Passage Comprehension, Editorials, Government News & Document Comprehension",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit V - பத்தி, செய்தித்தாள், தலையங்கம், அரசு செய்திகள், ஆவணம்",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u5-unseen-passage",
+              "parent_id": "ta-u5-passage-comprehension",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "கொடுக்கப்பட்ட பத்தியிலிருந்து விடையைத் தேர்ந்தெடுத்தல்",
+              "title_en": "Unseen Passage Question Answering",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit V - கொடுக்கப்பட்ட பத்தி",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u5-news-editorial-docs",
+              "parent_id": "ta-u5-passage-comprehension",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "செய்தித்தாள், தலையங்கம், முகப்புச் செய்திகள், அரசு செய்திகள், கட்டுரைகள் & ஆவண உள்ளடக்கப் புரிதல்",
+              "title_en": "Newspaper, Editorial, Government Notices, Essays & Document Understanding",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit V - செய்தித்தாள், தலையங்கம், ஆவண உள்ளடக்கங்கள்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u5-idioms-proverbs",
+          "parent_id": "exam-ta-u5-reading",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "உவமைத் தொடர், மரபுத் தொடர் & பழமொழிகள் பொருளறிதல்",
+          "title_en": "Meanings of Similes, Idiomatic Phrases & Proverbs",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit V - உவமைத் தொடர், மரபுத் தொடர், பழமொழிகள்",
+          "display_order": 2,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u5-uvamai-thodar",
+              "parent_id": "ta-u5-idioms-proverbs",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "உவமைத் தொடரின் பொருளறிதல்",
+              "title_en": "Meaning of Simile Phrases",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit V - உவமைத் தொடரின் பொருளறிதல்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u5-marabu-pazhamozhi",
+              "parent_id": "ta-u5-idioms-proverbs",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "மரபுத் தொடரின் பொருளறிதல் & பழமொழிகள் பொருளறிதல்",
+              "title_en": "Meaning of Idioms & Proverbs",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit V - மரபுத் தொடர் & பழமொழிகள் பொருளறிதல்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exam-ta-u6-translation",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 6,
+      "question_weight": 5,
+      "title_ta": "அலகு VI: எளிய மொழி பெயர்ப்பு",
+      "title_en": "Unit VI: Simple Translation",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit VI (5 Questions)",
+      "display_order": 6,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u6-translation",
+          "parent_id": "exam-ta-u6-translation",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "ஆங்கிலம் / பிறமொழிச் சொற்கள் மற்றும் ஆவணத் தலைப்புகள் மொழிபெயர்ப்பு",
+          "title_en": "English/Loanword & Official Document Translation",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit VI - எளிய மொழி பெயர்ப்பு",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u6-word-translation",
+              "parent_id": "ta-u6-translation",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஆங்கிலம் மற்றும் பிறமொழிச் சொற்களுக்கு இணையான தமிழ்ச் சொற்கள் & பயன்பாட்டு ஆங்கிலச் சொற்கள் மொழிபெயர்த்தல்",
+              "title_en": "Everyday English & Loanword Translation",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VI - சொற்கள் மொழிபெயர்த்தல்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u6-doc-translation",
+              "parent_id": "ta-u6-translation",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஆவணங்களின் தலைப்பு, கோப்புகள், கடிதங்கள், மனுக்கள் மொழிபெயர்ப்பு புரிந்து கொள்ளுதல்",
+              "title_en": "Document Headings, Files, Letters & Petitions Translation",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VI - ஆவணங்களின் தலைப்பு, கோப்புகள், கடிதங்கள், மனுக்கள்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exam-ta-u7-literature",
+      "parent_id": "exam-tamil-100",
+      "level": "unit",
+      "node_origin": "official",
+      "unit_number": 7,
+      "question_weight": 15,
+      "title_ta": "அலகு VII: இலக்கியம், தமிழ் அறிஞர்களும், தமிழ்த்தொண்டும்",
+      "title_en": "Unit VII: Literature, Tamil Scholars & Tamil Service",
+      "applicable_exams": ["group_4", "group_2", "group_2a"],
+      "syllabus_version": "2024-12-12",
+      "source_reference": "Code 495/496 Part C Unit VII (15 Questions, upto SSLC Standard textbooks)",
+      "display_order": 7,
+      "is_active": true,
+      "topics": [
+        {
+          "id": "ta-u7-thirukkural",
+          "parent_id": "exam-ta-u7-literature",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "திருக்குறள் தொடர்பான செய்திகள் (இருபது அதிகாரங்கள்) & மேற்கோள்கள்",
+          "title_en": "Thirukkural (20 Prescribed Adhikarams) & Quotes",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit VII - திருக்குறள் (20 அதிகாரங்கள்) & மேற்கோள்கள்",
+          "display_order": 1,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u7-thirukkural-20",
+              "parent_id": "ta-u7-thirukkural",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "ஒழுக்கமுடைமை, பொறையுடைமை, ஊக்கமுடைமை, விருந்தோம்பல், அறன் வலியுறுத்தல், ஈகை, பெரியாரைத் துணைக்கோடல், வினை செயல்வகை, அவையஞ்சாமை, கண்ணோட்டம், அன்புடைமை, கல்வி, நடுநிலைமை, கூடா ஒழுக்கம், கல்லாமை, செங்கோன்மை, பண்புடைமை, நட்பாராய்தல், புறங்கூறாமை, அருளுடைமை",
+              "title_en": "20 Prescribed Adhikarams of Thirukkural & Quotes",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VII - 20 அதிகாரங்கள்",
+              "display_order": 1,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u7-aranool",
+          "parent_id": "exam-ta-u7-literature",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "அறநூல் தொடர்பான செய்திகள்",
+          "title_en": "Ethical Literature (Aranool)",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit VII - அறநூல் தொடர்பான செய்திகள்",
+          "display_order": 2,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u7-aranool-9texts",
+              "parent_id": "ta-u7-aranool",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "நாலடியார், நான்மணிக்கடிகை, பழமொழி நானூறு, முதுமொழிக்காஞ்சி, திரிகடுகம், இன்னாநாற்பது, சிறுபஞ்சமூலம், ஏலாதி, ஒளவையார் பாடல்கள்",
+              "title_en": "Naladiyar, Nanmanikadigai, Pazhamozhi Nanooru, Mudhumozhikkanchi, Thirikadugam, Inna Narpathu, Sirupanchamoolam, Elathi, Avvaiyar",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VII - 9 அறநூல்கள்",
+              "display_order": 1,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u7-tamil-antiquity-dravidian",
+          "parent_id": "exam-ta-u7-literature",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "தமிழின் தொன்மை, சிறப்பு, திராவிட மொழிகள் தொடர்பான செய்திகள்",
+          "title_en": "Antiquity & Greatness of Tamil and Dravidian Languages",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit VII - தமிழின் தொன்மை, சிறப்பு, திராவிட மொழிகள்",
+          "display_order": 3,
+          "is_active": true,
+          "subtopics": []
+        },
+        {
+          "id": "ta-u7-tamil-scholars-service",
+          "parent_id": "exam-ta-u7-literature",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "தமிழ்ப்பணி & தமிழ்த்தொண்டு அறிஞர்கள்",
+          "title_en": "Tamil Scholars & Literary Service",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit VII - தமிழ்ப்பணி & தமிழ்த்தொண்டு",
+          "display_order": 4,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u7-uvesa-tepo-ilakkuvanar",
+              "parent_id": "ta-u7-tamil-scholars-service",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "உ.வே.சாமிநாத ஐயர், தெ.பொ.மீனாட்சி சுந்தரம், சி.இலக்குவனார் தமிழ்ப்பணி",
+              "title_en": "U.Ve. Swaminatha Iyer, T.P. Meenakshisundaram & C. Ilakkuvanar",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VII - உ.வே.சா, தெ.பொ.மீ, சி.இலக்குவனார்",
+              "display_order": 1,
+              "is_active": true
+            },
+            {
+              "id": "ta-u7-pavanar-pope-veeramamunivar",
+              "parent_id": "ta-u7-tamil-scholars-service",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "தேவநேய பாவாணர், அகரமுதலி, பாவலரேறு பெருஞ்சித்திரனார், ஜி.யு.போப், வீரமாமுனிவர் தமிழ்த் தொண்டு",
+              "title_en": "Devaneya Pavanar, Lexicography, Perunchithiranar, G.U. Pope & Veeramamunivar",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VII - பாவாணர், பெருஞ்சித்திரனார், ஜி.யு.போப், வீரமாமுனிவர்",
+              "display_order": 2,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u7-tamil-sanror",
+          "parent_id": "exam-ta-u7-literature",
+          "level": "topic",
+          "node_origin": "official",
+          "title_ta": "தமிழ்ச் சான்றோர் பற்றிய செய்திகள்",
+          "title_en": "Tamil Luminaries & Modern Poets (Thamizh Sanror)",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Unit VII - தமிழ்ச் சான்றோர்",
+          "display_order": 5,
+          "is_active": true,
+          "subtopics": [
+            {
+              "id": "ta-u7-sanror-13",
+              "parent_id": "ta-u7-tamil-sanror",
+              "level": "subtopic",
+              "node_origin": "official",
+              "title_ta": "பாவேந்தர், டி.கே.சிதம்பரனாதர், தவத்திரு குன்றக்குடி அடிகளார், கண்ணதாசன், காயிதே மில்லத், தாரா பாரதி, வேலுநாச்சியார், பட்டுக்கோட்டைக் கல்யாணசுந்தரம், முடியரசன், தமிழ் ஒளி, உருத்திரங்கண்ணனார், கி.வா.ஜகந்நாதர், நாமக்கல் கவிஞர்",
+              "title_en": "Bharathidasan, T.K.C., Kundrakudi Adigalar, Kannadasan, Quaid-e-Millath, Thara Bharathi, Velu Nachiyar, Pattukkottai Kalyanasundaram, Mudiyarasan, Tamil Oli, Uruthirankannanar, Ki.Va.Ja, Namakkal Kavignar",
+              "applicable_exams": ["group_4", "group_2", "group_2a"],
+              "syllabus_version": "2024-12-12",
+              "source_reference": "Unit VII - 13 தமிழ்ச் சான்றோர்",
+              "display_order": 1,
+              "is_active": true
+            }
+          ]
+        },
+        {
+          "id": "ta-u7-editorial-broader-literature",
+          "parent_id": "exam-ta-u7-literature",
+          "level": "topic",
+          "node_origin": "editorial_practice",
+          "title_ta": "கூடுதல் இலக்கியப் பயிற்சி (சங்க இலக்கியம், காப்பியங்கள், பக்தி, 11–12 பாடநூல் இலக்கியம்)",
+          "title_en": "Editorial Practice: Broader Textbook Literature (Sangam, Epics, Bhakti & Std 11-12)",
+          "applicable_exams": ["group_4", "group_2", "group_2a"],
+          "syllabus_version": "2024-12-12",
+          "source_reference": "Editorial practice bucket for textbook literature outside the explicit 2024-12-12 Unit VII list (note: Unit VII officially specifies upto SSLC Standard)",
+          "display_order": 6,
+          "is_active": true,
+          "subtopics": []
+        }
+      ]
+    }
+  ]
+}

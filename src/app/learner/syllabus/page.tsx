@@ -30,6 +30,8 @@ interface SyllabusNode {
   title_en: string;
   title_ta: string;
   order_index: number;
+  node_origin?: string;
+  exam_ids?: string[];
   children?: SyllabusNode[];
 }
 
@@ -49,8 +51,10 @@ export default function LearnerSyllabusExplorerPage() {
     'std-6th-term-3': false,
   });
   const [expandedIyals, setExpandedIyals] = useState<Record<string, boolean>>({});
+  const [selectedExamId, setSelectedExamId] = useState<'group_4' | 'group_2' | 'group_2a'>('group_4');
   const [expandedUnits, setExpandedUnits] = useState<Record<string, boolean>>({
     'exam-gs-u4-polity': true,
+    'exam-ta-u1-grammar': true,
   });
 
   const supabase = createClient();
@@ -64,6 +68,7 @@ export default function LearnerSyllabusExplorerPage() {
         body: JSON.stringify({
           dynamic_mode: true,
           syllabus_node_id: nodeId,
+          exam_id: activeTrack === 'exam_syllabus' ? selectedExamId : undefined,
           title_ta: titleTa,
           title_en: titleEn,
         }),
@@ -101,7 +106,7 @@ export default function LearnerSyllabusExplorerPage() {
     let hasCache = false;
     if (typeof window !== 'undefined') {
       try {
-        const cached = sessionStorage.getItem('tnpsc_syllabus_tree_v4');
+        const cached = sessionStorage.getItem('tnpsc_syllabus_tree_v5');
         if (cached) {
           setNodes(JSON.parse(cached));
           setLoading(false);
@@ -116,7 +121,7 @@ export default function LearnerSyllabusExplorerPage() {
 
     const { data, error } = await supabase
       .from('syllabus_nodes')
-      .select('id, parent_id, level, title_en, title_ta, order_index')
+      .select('id, parent_id, level, title_en, title_ta, order_index, node_origin, exam_ids')
       .eq('is_active', true)
       .order('order_index', { ascending: true });
 
@@ -125,7 +130,7 @@ export default function LearnerSyllabusExplorerPage() {
       setNodes(roots);
       if (typeof window !== 'undefined') {
         try {
-          sessionStorage.setItem('tnpsc_syllabus_tree_v4', JSON.stringify(roots));
+          sessionStorage.setItem('tnpsc_syllabus_tree_v5', JSON.stringify(roots));
         } catch {
           // Ignore storage quota errors
         }
@@ -687,6 +692,25 @@ export default function LearnerSyllabusExplorerPage() {
                 'Part A: General Studies (75 Qs) • Part B: Aptitude (25 Qs) • Part C: General Tamil (100 Qs). Practice or take Timed Tests by Topic, by Unit, or Full Part.'
               )}
             </p>
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              {([
+                { id: 'group_4', ta: 'குரூப் 4 (Code 496)', en: 'Group IV (Code 496)' },
+                { id: 'group_2', ta: 'குரூப் 2 முதல்நிலை (Code 495)', en: 'Group II Prelims (Code 495)' },
+                { id: 'group_2a', ta: 'குரூப் 2A முதல்நிலை (Code 495)', en: 'Group IIA Prelims (Code 495)' },
+              ] as const).map((ex) => (
+                <button
+                  key={ex.id}
+                  onClick={() => setSelectedExamId(ex.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    selectedExamId === ex.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-slate-950/70 text-slate-300 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  {lang === 'en' ? ex.en : ex.ta}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-6">
@@ -800,51 +824,105 @@ export default function LearnerSyllabusExplorerPage() {
                         {/* Expandable Topics inside the Unit */}
                         {isUnitExpanded && topics.length > 0 && (
                           <div className="px-4 pb-4 pt-2 border-t border-slate-800/70 bg-slate-900/40 space-y-2">
-                            {topics.map((topic) => (
-                              <div
-                                key={topic.id}
-                                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 rounded-xl bg-slate-950/80 border border-slate-800/70 hover:border-indigo-500/40 transition-all"
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-slate-200">
-                                    {lang === 'en' ? topic.title_en : topic.title_ta}
-                                  </p>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    {lang === 'en' ? topic.title_ta : topic.title_en}
-                                  </p>
-                                </div>
+                            {topics.map((topic) => {
+                              const subtopics = topic.children || [];
+                              return (
+                                <div
+                                  key={topic.id}
+                                  className="rounded-xl bg-slate-950/80 border border-slate-800/70 hover:border-indigo-500/40 transition-all overflow-hidden"
+                                >
+                                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3">
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <p className="text-xs font-semibold text-slate-200">
+                                          {lang === 'en' ? topic.title_en : topic.title_ta}
+                                        </p>
+                                        {topic.node_origin === 'editorial_practice' && (
+                                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 shrink-0">
+                                            {t('கூடுதல் பயிற்சி', 'Editorial')}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-[11px] text-slate-500 truncate">
+                                        {lang === 'en' ? topic.title_ta : topic.title_en}
+                                      </p>
+                                    </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <Link
-                                    href={`/learner/practice?nodeId=${topic.id}&type=topic&title=${encodeURIComponent(lang === 'en' ? topic.title_en : topic.title_ta)}`}
-                                    prefetch={false}
-                                    className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition-all"
-                                  >
-                                    <Sparkles className="w-3 h-3 text-amber-400" />
-                                    <span>{t('பயிற்சி', 'Practice')}</span>
-                                  </Link>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <Link
+                                        href={`/learner/practice?nodeId=${topic.id}&examId=${selectedExamId}&type=topic&title=${encodeURIComponent(lang === 'en' ? topic.title_en : topic.title_ta)}`}
+                                        prefetch={false}
+                                        className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold transition-all"
+                                      >
+                                        <Sparkles className="w-3 h-3 text-amber-400" />
+                                        <span>{t('பயிற்சி', 'Practice')}</span>
+                                      </Link>
 
-                                  <button
-                                    onClick={() =>
-                                      handleLaunchExam(
-                                        topic.id,
-                                        `${topic.title_ta} - தலைப்புத் தேர்வு`,
-                                        `${topic.title_en} - Topic Test`
-                                      )
-                                    }
-                                    disabled={launchingNodeId === topic.id}
-                                    className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-indigo-600/25 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50"
-                                  >
-                                    <Play className="w-3 h-3" />
-                                    <span>
-                                      {launchingNodeId === topic.id
-                                        ? '...'
-                                        : t('தலைப்புத் தேர்வு', 'Topic Test')}
-                                    </span>
-                                  </button>
+                                      <button
+                                        onClick={() =>
+                                          handleLaunchExam(
+                                            topic.id,
+                                            `${topic.title_ta} - தலைப்புத் தேர்வு`,
+                                            `${topic.title_en} - Topic Test`
+                                          )
+                                        }
+                                        disabled={launchingNodeId === topic.id}
+                                        className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-indigo-600/25 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50"
+                                      >
+                                        <Play className="w-3 h-3" />
+                                        <span>
+                                          {launchingNodeId === topic.id
+                                            ? '...'
+                                            : t('தலைப்புத் தேர்வு', 'Topic Test')}
+                                        </span>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {subtopics.length > 0 && (
+                                    <div className="px-3 pb-2.5 pt-1.5 border-t border-slate-800/50 bg-slate-900/30 space-y-1.5">
+                                      {subtopics.map((st) => (
+                                        <div
+                                          key={st.id}
+                                          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pl-3 py-1.5 border-l-2 border-indigo-500/30"
+                                        >
+                                          <div className="min-w-0">
+                                            <p className="text-[11px] font-medium text-slate-300">
+                                              {lang === 'en' ? st.title_en : st.title_ta}
+                                            </p>
+                                            <p className="text-[10px] text-slate-500 truncate">
+                                              {lang === 'en' ? st.title_ta : st.title_en}
+                                            </p>
+                                          </div>
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            <Link
+                                              href={`/learner/practice?nodeId=${st.id}&examId=${selectedExamId}&type=subtopic&title=${encodeURIComponent(lang === 'en' ? st.title_en : st.title_ta)}`}
+                                              prefetch={false}
+                                              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold"
+                                            >
+                                              {t('பயிற்சி', 'Practice')}
+                                            </Link>
+                                            <button
+                                              onClick={() =>
+                                                handleLaunchExam(
+                                                  st.id,
+                                                  `${st.title_ta} - தேர்வு`,
+                                                  `${st.title_en} - Test`
+                                                )
+                                              }
+                                              disabled={launchingNodeId === st.id}
+                                              className="px-2 py-1 rounded bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                                            >
+                                              {launchingNodeId === st.id ? '...' : t('தேர்வு', 'Test')}
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>

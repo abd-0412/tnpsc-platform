@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { resolveSyllabusAncestry, buildSyllabusDiscoveryFilter } from '@/lib/syllabus-discovery';
+import {
+  resolveSyllabusAncestry,
+  buildSyllabusDiscoveryFilter,
+  resolveMappedQuestionIds,
+} from '@/lib/syllabus-discovery';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +40,7 @@ export async function GET(request: NextRequest) {
     const difficulty = searchParams.get('difficulty') || 'all';
     const kind = searchParams.get('kind') || 'all';
     const nodeId = searchParams.get('nodeId') || '';
+    const examId = searchParams.get('examId') || 'all';
     const pyqOnly = searchParams.get('pyqOnly') === 'true';
     const smartMode = searchParams.get('smartMode') || 'all'; // 'all' | 'unseen' | 'wrong'
     const limitParam = searchParams.get('limit');
@@ -50,21 +55,63 @@ export async function GET(request: NextRequest) {
     }
 
     const ancestry = nodeId ? await resolveSyllabusAncestry(supabase, nodeId) : null;
-    async function loadPool(unitId?: string) {
-      let query = supabase.from('practice_pool')
-        .select('id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags, is_in_vault');
+    const mappedIds = ancestry ? await resolveMappedQuestionIds(supabase, ancestry, examId) : [];
+
+    function applyBaseFilters(query: any) {
       if (pyqOnly) query = query.or('previous_year->>is_pyq.eq.true,previous_year->>is_previous_year.eq.true');
       if (subject !== 'all') query = query.eq('syllabus->>subject_id', subject);
       if (classStd !== 'all') query = query.eq('syllabus->>class', classStd);
       if (difficulty !== 'all') query = query.eq('difficulty', difficulty);
       if (kind !== 'all') query = query.eq('kind', kind);
-      if (unitId) query = query.eq('syllabus->>unit_id', unitId);
-      else if (ancestry) query = query.or(buildSyllabusDiscoveryFilter(ancestry));
       if (smartMode === 'unseen') query = query.eq('unseen', true);
       if (smartMode === 'wrong') query = query.eq('unresolved', true);
-      const {data, error} = await query.order('shuffle_key').limit(limit);
-      if (error) throw error;
-      return data;
+      return query;
+    }
+
+    async function loadPool(unitId?: string) {
+      const selectCols = 'id, kind, level, difficulty, syllabus, texts, answer, question_data, source, previous_year, tags, is_in_vault, shuffle_key';
+      if (unitId) {
+        const query = applyBaseFilters(
+          supabase.from('practice_pool').select(selectCols).eq('syllabus->>unit_id', unitId)
+        );
+        const { data, error } = await query.order('shuffle_key').limit(limit);
+        if (error) throw error;
+        return data || [];
+      }
+
+      if (!ancestry) {
+        const query = applyBaseFilters(supabase.from('practice_pool').select(selectCols));
+        const { data, error } = await query.order('shuffle_key').limit(limit);
+        if (error) throw error;
+        return data || [];
+      }
+
+      // Dual-track discovery: filter by syllabus BEFORE sorting & limiting
+      const byId = new Map<string, any>();
+
+      const legacyQuery = applyBaseFilters(
+        supabase.from('practice_pool').select(selectCols).or(buildSyllabusDiscoveryFilter(ancestry))
+      );
+      const { data: legacyData, error: legacyErr } = await legacyQuery.order('shuffle_key').limit(limit);
+      if (legacyErr) throw legacyErr;
+      for (const row of legacyData || []) byId.set(row.id, row);
+
+      if (mappedIds.length > 0) {
+        const CHUNK = 100;
+        for (let i = 0; i < mappedIds.length; i += CHUNK) {
+          const chunk = mappedIds.slice(i, i + CHUNK);
+          const mappedQuery = applyBaseFilters(
+            supabase.from('practice_pool').select(selectCols).in('id', chunk)
+          );
+          const { data: mappedData, error: mappedErr } = await mappedQuery;
+          if (mappedErr) throw mappedErr;
+          for (const row of mappedData || []) byId.set(row.id, row);
+        }
+      }
+
+      return Array.from(byId.values())
+        .sort((a, b) => String(a.shuffle_key || '').localeCompare(String(b.shuffle_key || '')))
+        .slice(0, limit);
     }
 
     let questions = await loadPool();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Layers, ChevronDown, ChevronRight, Plus, Edit2, Trash2, CheckCircle2, Folder, BookOpen, FileText } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -21,6 +22,7 @@ export default function SyllabusManagementPage() {
   const [loading, setLoading] = useState(true);
   const [selectedExam, setSelectedExam] = useState<string>('all');
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
+    'exam-tamil-100': true,
     'sub-tamil': true,
     'sub-polity': true,
   });
@@ -191,17 +193,27 @@ export default function SyllabusManagementPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setParentNode(null);
-            setNewNodeLevel('subject');
-            setShowAddModal(true);
-          }}
-          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-all shadow-lg shadow-amber-500/20 cursor-pointer"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/syllabus/mappings"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Mapping Review &amp; Coverage</span>
+          </Link>
+
+          <button
+            onClick={() => {
+              setParentNode(null);
+              setNewNodeLevel('subject');
+              setShowAddModal(true);
+            }}
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-all shadow-lg shadow-amber-500/20 cursor-pointer"
+          >
           <Plus className="w-4 h-4" />
           <span>புதிய பாடம் சேர் (Add Subject)</span>
         </button>
+        </div>
       </div>
 
       {/* Tree View Container */}

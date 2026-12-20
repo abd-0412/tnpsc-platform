@@ -133,6 +133,7 @@ const NODE_TO_SUBJECT_IDS: Record<string, string[]> = {
   'ss-economics': ['economics'],
   'exam-gs-u6-tn-culture': ['tn_history', 'ethics'],
   'ss-ethics': ['ethics'],
+  'exam-tamil-100': ['general_tamil'],
   'exam-aptitude': ['aptitude'],
   'sub-aptitude': ['aptitude'],
 };
@@ -300,4 +301,47 @@ export function buildSyllabusDiscoveryFilter(ancestry: NodeAncestry): string {
   }
 
   return clauses.join(',');
+}
+
+/**
+ * Resolves question IDs mapped via the dual-track `question_syllabus_mappings` table
+ * for a syllabus node and all its descendants, optionally filtered by exam applicability.
+ */
+export async function resolveMappedQuestionIds(
+  supabase: SupabaseClient,
+  ancestry: NodeAncestry,
+  examId?: string | null
+): Promise<string[]> {
+  const ids = ancestry.descendantIds.length > 0 ? ancestry.descendantIds : [ancestry.targetNodeId];
+  if (ids.length === 0) return [];
+
+  const CHUNK_SIZE = 80;
+  const collected = new Set<string>();
+
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE);
+    let query = supabase
+      .from('question_syllabus_mappings')
+      .select('question_id')
+      .in('syllabus_node_id', chunk)
+      .neq('verification_status', 'rejected');
+
+    if (examId && examId !== 'all') {
+      query = query.contains('exam_ids', [examId]);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      // Gracefully fall back if table is not present or inaccessible
+      console.warn('question_syllabus_mappings lookup skipped:', error.message);
+      return [];
+    }
+    if (data) {
+      for (const row of data) {
+        if (row.question_id) collected.add(row.question_id);
+      }
+    }
+  }
+
+  return Array.from(collected);
 }
