@@ -84,6 +84,9 @@ test('GS controlled release packets separate passage-supported ready drafts from
   const summaryPath = 'Prepared-Bank/deep-review/syllabus-audit/gs-quality-audit-summary.json';
   const summary = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
   assert.ok(summary.audited_new_gs_drafts >= 1200);
+  assert.equal(summary.db_version_verified_count, summary.audited_new_gs_drafts);
+  assert.deepEqual(summary.db_version_mismatches, []);
+  assert.equal(summary.manual_factual_verification_status, 'pending');
 
   for (const [subj, stats] of Object.entries(summary.subjects)) {
     assert.equal(stats.release_ready + stats.held_for_review, stats.total, `Mismatch for ${subj}`);
@@ -98,11 +101,16 @@ test('GS controlled release packets separate passage-supported ready drafts from
       assert.equal(q.workflow?.status, 'draft');
       assert.equal(q.release_tier, 'release_ready');
       assert.equal(q.audit?.evidence_status, 'passage_supported');
+      assert.equal(q.audit?.automated_evidence_only, true);
+      assert.equal(q.audit?.manual_factual_verification, 'pending');
+      assert.equal(q.version, q.audit?.db_version);
       assert.equal(q.audit?.flags?.length, 0);
     }
     for (const q of heldRows) {
       assert.equal(q.workflow?.status, 'draft');
       assert.equal(q.release_tier, 'held_for_review');
+      assert.equal(q.audit?.manual_factual_verification, 'pending');
+      assert.equal(q.version, q.audit?.db_version);
       assert.ok((q.audit?.flags?.length || 0) > 0);
     }
   }

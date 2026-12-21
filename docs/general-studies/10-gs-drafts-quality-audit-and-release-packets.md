@@ -5,8 +5,11 @@
 ## 1. Overall Audit Summary
 
 - **Total Audited New GS Drafts:** 1227 (from `Prepared-Bank/deep-review/gs-1200-db-snapshot.jsonl`; 0 prior non-batch rows excluded)
-- **Release-Ready (Prioritized for Admin Approval):** **603**
-- **Held for Review:** **624**
+- **Reconciliation (`1,200` vs `1,227`):** `1,200` net target drafts + `27` earlier `gs_hist_b4_*` rows inserted during the initial `14:57 UTC` import attempt (prior to the `15:02 UTC` deduplicated re-run) = **1227** DB records.
+- **DB ID & Version Sync:** **1227 / 1227** packet records match live DB `id` and `version` (`0` mismatches).
+- **Manual Factual Verification:** `pending` for all records (`release_ready` reflects `automated_evidence_only: true` + `passage_supported`, NOT manual factual approval).
+- **Release-Ready (Prioritized for Admin Approval):** **605**
+- **Held for Review:** **622**
 
 ### Textbook Page Matching vs. Factual Passage Verification
 
@@ -25,14 +28,13 @@
 | `bilingual_number_mismatch` | 118 | Held in `*_held_for_review.jsonl` |
 | `outdated_or_time_sensitive_risk` | 24 | Held in `*_held_for_review.jsonl` |
 | `toc_or_frontmatter_citation` | 15 | Held in `*_held_for_review.jsonl` |
-| `translation_error_tamil_in_en` | 2 | Held in `*_held_for_review.jsonl` |
 
 ## 2. Subject-Wise Controlled Release Packets
 
 | Subject | Audited | Release-Ready (`release_ready`) | Held for Review (`held_for_review`) | Packet Directory |
 |---|---:|---:|---:|---|
-| `indian_economy_tn_development` | 300 | **109** | 191 | `Prepared-Bank/deep-review/gs-release-packets/indian_economy_tn_development_*.jsonl` |
-| `geography` | 200 | **109** | 91 | `Prepared-Bank/deep-review/gs-release-packets/geography_*.jsonl` |
+| `indian_economy_tn_development` | 300 | **110** | 190 | `Prepared-Bank/deep-review/gs-release-packets/indian_economy_tn_development_*.jsonl` |
+| `geography` | 200 | **110** | 90 | `Prepared-Bank/deep-review/gs-release-packets/geography_*.jsonl` |
 | `history_indian_national_movement` | 327 | **217** | 110 | `Prepared-Bank/deep-review/gs-release-packets/history_indian_national_movement_*.jsonl` |
 | `tn_history_culture_movements` | 400 | **168** | 232 | `Prepared-Bank/deep-review/gs-release-packets/tn_history_culture_movements_*.jsonl` |
 

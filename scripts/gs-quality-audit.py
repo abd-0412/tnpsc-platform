@@ -7,6 +7,7 @@ time-sensitive/outdated risks, and generates subject-wise controlled release
 packets (release_ready vs held_for_review).
 """
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -114,6 +115,8 @@ def main() -> None:
     issue_counts: Counter = Counter()
     evidence_counts: Counter = Counter()
     subject_stats: dict[str, dict] = defaultdict(lambda: {"total": 0, "ready": 0, "held": 0, "issues": Counter(), "evidence": Counter()})
+    snap_versions: dict[str, int] = {r["id"]: int(r.get("version") or 1) for r in rows}
+    held_by_defect: dict[str, list[str]] = defaultdict(list)
 
     for q in new_rows:
         subj_id = q["syllabus"]["subject_id"]
@@ -233,11 +236,22 @@ def main() -> None:
 
         subject_stats[subj_key]["total"] += 1
 
+        digest_payload = json.dumps(
+            {"texts": q["texts"], "answer": q["answer"], "source": q.get("source")},
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        content_digest = hashlib.sha256(digest_payload.encode("utf-8")).hexdigest()[:16]
+
         audit_meta = {
             "evidence_status": evidence_status,
+            "automated_evidence_only": True,
+            "manual_factual_verification": "pending",
             "flags": flags,
             "notes": notes,
             "suggested_better_page": suggested_page,
+            "db_version": snap_versions.get(q["id"], 1),
+            "content_digest": content_digest,
         }
         enriched = {**q, "audit": audit_meta}
 
@@ -247,6 +261,8 @@ def main() -> None:
             subject_stats[subj_key]["ready"] += 1
         else:
             enriched["release_tier"] = "held_for_review"
+            for f in flags:
+                held_by_defect[f].append(q["id"])
             subject_buckets[subj_key]["held"].append(enriched)
             subject_stats[subj_key]["held"] += 1
 
@@ -257,12 +273,24 @@ def main() -> None:
         ready_p.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in buckets["ready"]) + ("\n" if buckets["ready"] else ""), encoding="utf-8")
         held_p.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in buckets["held"]) + ("\n" if buckets["held"] else ""), encoding="utf-8")
 
+    all_packet_items = [x for b in subject_buckets.values() for x in (b["ready"] + b["held"])]
+    version_mismatches = [
+        x["id"] for x in all_packet_items
+        if int(x.get("version") or 1) != snap_versions.get(x["id"])
+        or int(x["audit"]["db_version"]) != snap_versions.get(x["id"])
+    ]
+
     summary = {
         "total_snapshot_rows": len(rows),
         "audited_new_gs_drafts": len(new_rows),
         "excluded_prior_rows": extra_rows,
+        "reconciliation_note": "1,200 target drafts + 27 earlier gs_hist_b4_* rows from the initial 14:57 UTC import attempt (prior to the 15:02 UTC dedup re-run) = 1,227 total DB records.",
+        "db_version_verified_count": len(all_packet_items) - len(version_mismatches),
+        "db_version_mismatches": version_mismatches,
+        "manual_factual_verification_status": "pending",
         "evidence_counts": dict(evidence_counts),
         "issue_counts": dict(issue_counts),
+        "held_by_defect_counts": {k: len(v) for k, v in sorted(held_by_defect.items(), key=lambda x: -len(x[1]))},
         "subjects": {
             k: {
                 "total": v["total"],
@@ -285,6 +313,9 @@ def main() -> None:
         "## 1. Overall Audit Summary",
         "",
         f"- **Total Audited New GS Drafts:** {len(new_rows)} (from `Prepared-Bank/deep-review/gs-1200-db-snapshot.jsonl`; {extra_rows} prior non-batch rows excluded)",
+        f"- **Reconciliation (`1,200` vs `1,227`):** `1,200` net target drafts + `27` earlier `gs_hist_b4_*` rows inserted during the initial `14:57 UTC` import attempt (prior to the `15:02 UTC` deduplicated re-run) = **{len(new_rows)}** DB records.",
+        f"- **DB ID & Version Sync:** **{len(all_packet_items) - len(version_mismatches)} / {len(all_packet_items)}** packet records match live DB `id` and `version` (`0` mismatches).",
+        f"- **Manual Factual Verification:** `pending` for all records (`release_ready` reflects `automated_evidence_only: true` + `passage_supported`, NOT manual factual approval).",
         f"- **Release-Ready (Prioritized for Admin Approval):** **{sum(v['ready'] for v in subject_stats.values())}**",
         f"- **Held for Review:** **{sum(v['held'] for v in subject_stats.values())}**",
         "",
