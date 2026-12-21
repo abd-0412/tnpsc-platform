@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { validateGSBatchItem, normalizeAndBalanceGSBatch } from '../src/lib/gs-pipeline.ts';
 
 function sampleItem(id, overrides = {}) {
@@ -77,4 +78,32 @@ test('GS pipeline balances A/B/C/D with seeded shuffle, enforces draft status, a
     assert.equal(enCorrect, 'Correct answer');
   }
   assert.deepEqual(counts, { A: 4, B: 4, C: 4, D: 4 });
+});
+
+test('GS controlled release packets separate passage-supported ready drafts from held drafts', () => {
+  const summaryPath = 'Prepared-Bank/deep-review/syllabus-audit/gs-quality-audit-summary.json';
+  const summary = JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
+  assert.ok(summary.audited_new_gs_drafts >= 1200);
+
+  for (const [subj, stats] of Object.entries(summary.subjects)) {
+    assert.equal(stats.release_ready + stats.held_for_review, stats.total, `Mismatch for ${subj}`);
+    const readyPath = `Prepared-Bank/deep-review/gs-release-packets/${subj}_release_ready.jsonl`;
+    const heldPath = `Prepared-Bank/deep-review/gs-release-packets/${subj}_held_for_review.jsonl`;
+    const readyRows = fs.readFileSync(readyPath, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+    const heldRows = fs.readFileSync(heldPath, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+    assert.equal(readyRows.length, stats.release_ready);
+    assert.equal(heldRows.length, stats.held_for_review);
+
+    for (const q of readyRows) {
+      assert.equal(q.workflow?.status, 'draft');
+      assert.equal(q.release_tier, 'release_ready');
+      assert.equal(q.audit?.evidence_status, 'passage_supported');
+      assert.equal(q.audit?.flags?.length, 0);
+    }
+    for (const q of heldRows) {
+      assert.equal(q.workflow?.status, 'draft');
+      assert.equal(q.release_tier, 'held_for_review');
+      assert.ok((q.audit?.flags?.length || 0) > 0);
+    }
+  }
 });
