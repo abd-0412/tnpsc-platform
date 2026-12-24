@@ -30,6 +30,7 @@ export default async function LearnerDashboardPage() {
     { data: activeExams },
     { data: completedAttempts },
     { count: dueRevisionsCount },
+    { data: activeAttempts },
   ] = await Promise.all([
     supabase.from('exams').select('*').eq('is_active', true),
     supabase
@@ -40,8 +41,10 @@ export default async function LearnerDashboardPage() {
     supabase
       .from('mistake_vault')
       .select('*', { count: 'exact', head: true })
+      .eq('user_id', user.id)
       .eq('is_resolved', false)
       .lte('next_review_at', new Date().toISOString()),
+    supabase.from('test_attempts').select('id,title_en,title_ta').eq('user_id',user.id).eq('status','in_progress').order('started_at',{ascending:false}).limit(1),
   ]);
 
   // Aggregate stats
@@ -64,6 +67,7 @@ export default async function LearnerDashboardPage() {
       avgScore={avgScore}
       dueRevisionsCount={dueRevisionsCount || 0}
       activeExams={activeExams || []}
+      resumeAttempt={activeAttempts?.[0] || null}
     />
   );
 }

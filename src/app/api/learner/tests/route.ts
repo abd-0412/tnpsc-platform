@@ -8,6 +8,7 @@ import {
   isOfficialGSOrAptitudeNode,
 } from '@/lib/syllabus-discovery';
 import { fetchQuestionsByIds } from '@/lib/question-fetcher';
+import { normalizeOptionId } from '@/lib/option-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -168,6 +169,7 @@ export async function POST(request: NextRequest) {
         .from('test_templates')
         .select('*')
         .eq('id', test_template_id)
+        .eq('is_published', true)
         .single();
 
       if (tmplError || !template) {
@@ -181,7 +183,8 @@ export async function POST(request: NextRequest) {
       totalMarks = Number(template.total_marks);
 
       if (template.question_ids && template.question_ids.length > 0) {
-        targetQuestions = await fetchQuestionsByIds(supabase, template.question_ids);
+        targetQuestions = (await fetchQuestionsByIds(supabase, template.question_ids)).filter(q => q.workflow?.status === 'published' && !q.is_archived && !q.deleted_at);
+        if (targetQuestions.length !== template.question_ids.length) return NextResponse.json({error:'This test contains unavailable questions. Ask an admin to update the template.'}, {status:409});
       }
     } else if (dynamic_mode && syllabus_node_id) {
       // Dynamic test from Syllabus (Lesson, Iyal, Term, or Standard)
@@ -212,6 +215,7 @@ export async function POST(request: NextRequest) {
           .from('questions')
           .select('*')
           .eq('is_archived', false)
+          .is('deleted_at', null)
           .eq('workflow->>status', 'published')
           .or(orFilter)
           .order('id', { ascending: true })
@@ -226,7 +230,7 @@ export async function POST(request: NextRequest) {
       if (mappedIds.length > 0) {
         const mappedRows = await fetchQuestionsByIds(supabase, mappedIds.slice(0, 500));
         for (const q of mappedRows) {
-          if (q && q.is_archived === false && q.workflow?.status === 'published') {
+          if (q && q.is_archived === false && !q.deleted_at && q.workflow?.status === 'published') {
             deduped.set(q.id, q);
           }
         }
@@ -240,6 +244,7 @@ export async function POST(request: NextRequest) {
           .from('questions')
           .select('*')
           .eq('is_archived', false)
+          .is('deleted_at', null)
           .eq('workflow->>status', 'published')
           .eq('syllabus->>unit_id', ancestry.unitId)
           .order('id', { ascending: true })
@@ -249,11 +254,12 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      if (targetQuestions.length === 0 && ancestry.termId) {
+      if (!officialTrack && targetQuestions.length === 0 && ancestry.termId) {
         const { data: termQ } = await supabase
           .from('questions')
           .select('*')
           .eq('is_archived', false)
+          .is('deleted_at', null)
           .eq('workflow->>status', 'published')
           .eq('syllabus->>term_id', ancestry.termId)
           .order('id', { ascending: true })
@@ -263,11 +269,12 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      if (targetQuestions.length === 0 && ancestry.classId) {
+      if (!officialTrack && targetQuestions.length === 0 && ancestry.classId) {
         const { data: classQ } = await supabase
           .from('questions')
           .select('*')
           .eq('is_archived', false)
+          .is('deleted_at', null)
           .eq('workflow->>status', 'published')
           .eq('syllabus->>class_id', ancestry.classId)
           .order('id', { ascending: true })
@@ -290,50 +297,31 @@ export async function POST(request: NextRequest) {
       testTitleTa = 'TNPSC குரூப் 4 மாதிரித் தேர்வு (100 தமிழ் + 75 GS + 25 கணிதம்)';
       testTitleEn = 'TNPSC Group 4 Blueprint Mock (100 Tamil + 75 GS + 25 Aptitude)';
 
-      const { data: pool, error: poolError } = await supabase
-        .from('questions')
-        .select('id, kind, level, difficulty, syllabus, texts, question_data, answer, question_settings, source, tags')
-        .eq('is_archived', false)
-        .eq('workflow->>status', 'published')
-        .limit(1500);
-
-      if (poolError) {
-        return NextResponse.json({ error: poolError.message }, { status: 500 });
+      // Query each actual subject independently rather than sampling the first 1,500
+      // arbitrary questions, which can silently omit whole exam sections.
+      const gsSubjects = ['general_science', 'geography', 'history_indian_national_movement', 'indian_polity', 'indian_economy_tn_development', 'tn_history_culture_movements', 'tn_history_culture_socio_political_movements'];
+      const getPool = (subjects: string[]) => supabase.from('questions')
+        .select('*').eq('is_archived', false).is('deleted_at', null)
+        .eq('workflow->>status', 'published').in('syllabus->>subject_id', subjects)
+        .order('id').limit(500);
+      const pools = await Promise.all([
+        getPool(['general_tamil']),
+        getPool(gsSubjects),
+        getPool(['aptitude_mental_ability']),
+      ]);
+      const poolError = pools.find(p => p.error)?.error;
+      if (poolError) return NextResponse.json({error: 'Unable to load the full mock question pool.'}, {status: 500});
+      const eligible = pools.map(p => (p.data || []).filter(q => ['A','B','C','D'].includes(normalizeOptionId(q.answer?.correct_option_id || q.answer?.correct_key || ''))));
+      const [tamilBucket, gsBucket, aptitudeBucket] = eligible;
+      if (tamilBucket.length < 100 || gsBucket.length < 75 || aptitudeBucket.length < 25) {
+        return NextResponse.json({
+          error: 'Full Group 4 mock is not ready: a published question pool is missing or too small. Use syllabus-wise tests meanwhile.',
+          available: {tamil: tamilBucket.length, gs: gsBucket.length, aptitude: aptitudeBucket.length},
+          required: {tamil: 100, gs: 75, aptitude: 25}
+        }, {status: 409});
       }
-
-      const tamilBucket: any[] = [];
-      const aptitudeBucket: any[] = [];
-      const gsBucket: any[] = [];
-
-      for (const q of pool || []) {
-        const subj = String(q.syllabus?.subject_id || '').toLowerCase();
-        const book = String(q.source?.book || '').toLowerCase();
-        const tags = (q.tags || []).map((t: string) => String(t).toLowerCase());
-
-        if (
-          subj.includes('tamil') ||
-          book.includes('தமிழ்') ||
-          book.includes('tamil') ||
-          tags.some((t: string) => t.includes('tamil'))
-        ) {
-          tamilBucket.push(q);
-        } else if (
-          subj.includes('aptitude') ||
-          subj.includes('math') ||
-          tags.some((t: string) => t.includes('aptitude') || t.includes('math'))
-        ) {
-          aptitudeBucket.push(q);
-        } else {
-          gsBucket.push(q);
-        }
-      }
-
-      const pickedTamil = shuffleArray(tamilBucket).slice(0, 100);
-      const pickedGs = shuffleArray(gsBucket).slice(0, 75);
-      const pickedAptitude = shuffleArray(aptitudeBucket).slice(0, 25);
-
-      targetQuestions = [...pickedTamil, ...pickedGs, ...pickedAptitude];
-      testDuration = Math.max(30, Math.round((targetQuestions.length / 200) * 180));
+      targetQuestions = [...shuffleArray(tamilBucket).slice(0,100), ...shuffleArray(gsBucket).slice(0,75), ...shuffleArray(aptitudeBucket).slice(0,25)];
+      testDuration = 180;
       totalMarks = targetQuestions.length * 1.5;
     }
 

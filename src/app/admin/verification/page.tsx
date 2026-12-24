@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -38,6 +38,11 @@ export default function VerificationCentrePage() {
   const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState<string>('draft');
   const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [subject, setSubject] = useState('');
+  const [pageSize, setPageSize] = useState(10);
+  const requestSequence = useRef(0);
   const [totalPages, setTotalPages] = useState(1);
   const [totalQuestions, setTotalQuestions] = useState(0);
 
@@ -73,11 +78,14 @@ export default function VerificationCentrePage() {
   const [revisionNote, setRevisionNote] = useState('');
 
   const fetchQuestions = async () => {
+    const sequence = ++requestSequence.current;
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch(`/api/admin/questions/verification?status=${activeStatus}&page=${page}&limit=10`);
+      const params = new URLSearchParams({status:activeStatus,page:String(page),limit:String(pageSize),q:search,subject});
+      const res = await fetch('/api/admin/questions/verification?' + params);
       const data = await res.json();
+      if (sequence !== requestSequence.current) return;
       if (res.ok) {
         setQuestions(data.questions || []);
         setTotalPages(data.pagination?.totalPages || 1);
@@ -85,23 +93,21 @@ export default function VerificationCentrePage() {
         if (data.counts) {
           setCounts(data.counts);
         }
-        if (selectionMode !== 'all_matching') {
-          setSelectedIds(new Set());
-        }
+
       } else {
         setErrorMsg(data.error || 'Failed to load questions');
       }
     } catch (err: any) {
       console.error(err);
-      setErrorMsg(err.message);
+      if (sequence === requestSequence.current) setErrorMsg(err.message);
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchQuestions();
-  }, [activeStatus, page]);
+  }, [activeStatus, page, search, subject, pageSize]);
 
   const handleStatusChange = (status: string) => {
     setActiveStatus(status);
@@ -134,6 +140,7 @@ export default function VerificationCentrePage() {
   };
 
   const handleSelectAllMatching = () => {
+    if (totalQuestions > 200) { setErrorMsg('Narrow the filters to 200 questions or fewer.'); return; }
     setSelectionMode('all_matching');
     setDeselectedIds(new Set());
   };
@@ -164,19 +171,25 @@ export default function VerificationCentrePage() {
     action: string,
     comment?: string
   ) => {
+    const isExplicit = ids && ids.length > 0;
+    const publishing = ['approve','publish'].includes(action);
+    if (loading || actionInProgress) return;
+    if (publishing && !isExplicit && selectionMode === 'all_matching') { setErrorMsg('Select explicitly reviewed questions instead of all matching questions to publish.'); return; }
+    if ((isExplicit ? ids.length : effectiveSelectedCount) > 200) { setErrorMsg('Select no more than 200 questions per action.'); return; }
+    if (publishing && !window.confirm('Confirm you have checked the factual answer, explanation, source and both languages of every selected question. Publish now?')) return;
     setActionInProgress(true);
     setErrorMsg('');
     try {
-      const isExplicit = ids && ids.length > 0;
       const res = await fetch('/api/admin/questions/verification', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           questionIds: isExplicit ? ids : (selectionMode === 'page' ? Array.from(selectedIds) : undefined),
           action,
+          attest: publishing,
           comment,
           selectAllMatching: !isExplicit && selectionMode === 'all_matching',
-          filters: (!isExplicit && selectionMode === 'all_matching') ? { status: activeStatus } : undefined,
+          filters: (!isExplicit && selectionMode === 'all_matching') ? { status: activeStatus, q: search, subject } : undefined,
           excludedIds: (!isExplicit && selectionMode === 'all_matching') ? Array.from(deselectedIds) : undefined,
         }),
       });
@@ -190,6 +203,7 @@ export default function VerificationCentrePage() {
       setTimeout(() => setSuccessMsg(''), 4500);
       handleClearSelection();
       await fetchQuestions();
+      if (data.failedCount) setErrorMsg(data.failedRecords.map((r: {id:string;reason:string}) => r.id + ': ' + r.reason).join(' | '));
     } catch (err: any) {
       setErrorMsg(err.message || 'Action failed');
     } finally {
@@ -240,14 +254,9 @@ export default function VerificationCentrePage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-700/80 pb-5">
+      <div className="ui-page-header">
         <div>
-          <div className="flex items-center space-x-2 text-xs text-amber-400 font-semibold tracking-wider uppercase mb-1">
-            <span>Module 05 & 06</span>
-            <span>•</span>
-            <span>Quality Assurance & Verification Workflow</span>
-          </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+          <h1 className="ui-page-title flex items-center gap-2">
             <ShieldCheck className="w-7 h-7 text-emerald-400" />
             <span>சரிபார்ப்பு மையம் (Verification Centre)</span>
           </h1>
@@ -309,10 +318,7 @@ export default function VerificationCentrePage() {
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => {
-                setActiveStatus(tab.id);
-                setPage(1);
-              }}
+              onClick={() => handleStatusChange(tab.id)} disabled={actionInProgress}
               className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-2 whitespace-nowrap cursor-pointer shrink-0 ${
                 activeStatus === tab.id
                   ? 'bg-slate-900 text-white shadow-md border border-slate-600'
@@ -328,10 +334,30 @@ export default function VerificationCentrePage() {
         </div>
       </div>
 
+      <form className="ui-card p-3 flex flex-wrap gap-3 items-end" onSubmit={e=>{e.preventDefault(); handleClearSelection(); setPage(1); setSearch(searchInput.trim());}}>
+        <label className="flex-1 min-w-[160px] text-xs ui-muted">Question ID, batch prefix or text
+          <input className="ui-field w-full mt-1 px-3" value={searchInput} onChange={e=>setSearchInput(e.target.value)} placeholder="e.g. ta_p3_ or gs_hist_" />
+        </label>
+        <label className="text-xs ui-muted flex-1 min-w-[150px]">Subject
+          <select className="ui-field w-full mt-1 px-3" value={subject} disabled={actionInProgress} onChange={e=>{handleClearSelection();setPage(1);setSubject(e.target.value);}}>
+            <option value="">All subjects</option>
+            {['general_tamil','indian_polity','history_indian_national_movement','tn_history_culture_movements','indian_economy_tn_development','geography','general_science','aptitude_mental_ability'].map(id=><option key={id} value={id}>{id.replaceAll('_',' ')}</option>)}
+          </select>
+        </label>
+        <label className="text-xs ui-muted">Per page
+          <select className="ui-field block mt-1 px-3" value={pageSize} disabled={actionInProgress} onChange={e=>{handleClearSelection();setPage(1);setPageSize(Number(e.target.value));}}>
+            {[10,25,50].map(n=><option key={n}>{n}</option>)}
+          </select>
+        </label>
+        <button className="ui-button" type="submit" disabled={actionInProgress}>Search</button>
+        <button className="ui-button" type="button" disabled={actionInProgress} onClick={()=>{handleClearSelection();setPage(1);setSearchInput('');setSearch('');setSubject('');}}>Clear</button>
+        <Link href="/admin/quality/release" className="ui-button">Release review</Link>
+        <p className="w-full ui-muted text-xs">{totalQuestions.toLocaleString()} matching. Up to 200 per action; publishing requires explicit reviewed selections.</p>
+      </form>
       {/* Bulk Action Floating Toolbar */}
       {effectiveSelectedCount > 0 && (
         <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-850 border border-emerald-500/40 shadow-xl flex items-center justify-between flex-wrap gap-3 sticky top-4 z-20">
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-lg border border-emerald-500/30 font-mono">
               {effectiveSelectedCount} Selected
               {selectionMode === 'all_matching' ? ' (All Pages)' : ''}

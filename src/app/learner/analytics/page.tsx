@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from'react';
 import Link from'next/link';
 import { useLanguage } from'@/context/LanguageContext';
 import {
@@ -165,10 +165,16 @@ export default function PerformanceAnalyticsDashboard() {
   const [data, setData] = useState<AnalyticsPayload | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState('');
+  const requestRef = useRef<AbortController | null>(null);
   const [hoveredTrend, setHoveredTrend] = useState<TrendItem | null>(null);
   const [topicSearchQuery, setTopicSearchQuery] = useState<string>('');
 
   const fetchAnalytics = useCallback(async (isRefresh = false) => {
+  requestRef.current?.abort();
+  const controller = new AbortController();
+  requestRef.current = controller;
+  setLoadError('');
   if (isRefresh) setRefreshing(true);
   else setLoading(true);
 
@@ -177,23 +183,21 @@ export default function PerformanceAnalyticsDashboard() {
   if (selectedExam !=='all') params.append('exam_id', selectedExam);
   if (selectedDateRange !=='all') params.append('date_range', selectedDateRange);
 
-  const res = await fetch(`/api/learner/analytics?${params.toString()}`);
+  const res = await fetch(`/api/learner/analytics?${params.toString()}`, {signal: controller.signal});
   const json = await res.json();
-  if (res.ok) {
+  if (controller.signal.aborted) return;
+  if (!res.ok) throw new Error(json.error || 'Failed to load analytics');
   setData(json);
-  } else {
-  console.error('Failed to load analytics:', json.error);
-  }
   } catch (err) {
-  console.error('Network error fetching analytics:', err);
+  if (!controller.signal.aborted) setLoadError('Analytics could not be loaded. Please retry.');
   } finally {
-  setLoading(false);
-  setRefreshing(false);
+  if (!controller.signal.aborted) {setLoading(false);setRefreshing(false);}
   }
   }, [selectedExam, selectedDateRange]);
 
   useEffect(() => {
   fetchAnalytics();
+  return () => requestRef.current?.abort();
   }, [fetchAnalytics]);
 
   // Speed Status Helper
@@ -307,6 +311,7 @@ export default function PerformanceAnalyticsDashboard() {
   }, [data?.topics, topicSearchQuery]);
 
   // Loading State
+  if (!loading && loadError) return <div className="ui-panel space-y-3" role="alert"><p>{loadError}</p><button className="ui-button ui-button-primary" onClick={()=>fetchAnalytics()}>Retry analytics</button></div>;
   if (loading || !data) {
   return (
   <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center select-none">
@@ -356,7 +361,7 @@ export default function PerformanceAnalyticsDashboard() {
   </span>
   </div>
 
-  <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight font-tamil">
+  <h1 className="ui-page-title font-tamil">
   {t('செயல்திறன் பகுப்பாய்வு (Performance Analytics)','Performance Analytics & Growth Trajectory')}
   </h1>
 

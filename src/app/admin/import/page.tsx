@@ -24,6 +24,8 @@ import {
   BookOpen
 } from'lucide-react';
 import { parseCSV } from'@/lib/csv-importer';
+import { isCurrentImportPreview } from '@/lib/portal-experience';
+import { planImportBatches, type PlannedImportBatch } from '@/lib/import-batches';
 
 interface ValidationError {
   lineIndex: number;
@@ -56,6 +58,14 @@ export default function ImportCentrePage() {
   const [fileContent, setFileContent] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [previewInput, setPreviewInput] = useState<{ content: string; mapping: string } | null>(null);
+  const readSequence = useRef(0);
+  const [batches, setBatches] = useState<PlannedImportBatch[]>([]);
+  const [batchIndex, setBatchIndex] = useState(0);
+  const [completedBatches, setCompletedBatches] = useState<Record<number, { imported: number; skipped: number; id: string }>>({});
+  const [reviewedEmptyBatches, setReviewedEmptyBatches] = useState<number[]>([]);
+
 
   // Validation Preview & Commit summaries
   const [previewSummary, setPreviewSummary] = useState<ImportSummary | null>(null);
@@ -181,20 +191,40 @@ export default function ImportCentrePage() {
   };
   };
 
+  const mappingKey = JSON.stringify({ format, mappingStrategy, commonMapping: buildCommonMappingPayload() });
+  const previewIsCurrent = isCurrentImportPreview(previewInput, fileContent, mappingKey);
+  const canCommit = !!previewIsCurrent && !!previewSummary?.validCount && !isProcessing && !completedBatches[batchIndex];
+  const completedCount = new Set([...Object.keys(completedBatches).map(Number), ...reviewedEmptyBatches]).size;
+  const totalImported = Object.values(completedBatches).reduce((sum,b) => sum+b.imported,0);
+  const selectBatch = (index: number) => {
+    if (isProcessing || !batches[index]) return;
+    setBatchIndex(index); setFileContent(batches[index].content); setFormat(batches[index].format);
+    setPreviewSummary(null); setPreviewInput(null); setCommitSummary(null); setInvalidRecords([]); setPreviewSample([]); setBatchId(null); setImportError(null); setStatusMessage(null);
+  };
+
   // Handle file selection
   const handleFileSelection = (selectedFile: File) => {
+  if (isProcessing) return;
+  const sequence = ++readSequence.current;
+  setFile(null);
+  setFileContent('');
+  setBatches([]); setBatchIndex(0); setCompletedBatches({}); setReviewedEmptyBatches([]);
+  setPreviewInput(null);
+  setImportError(null);
+  setBatchId(null);
   setPreviewSummary(null);
   setCommitSummary(null);
   setInvalidRecords([]);
   setPreviewSample([]);
   setStatusMessage(null);
 
-  const isCsv = selectedFile.name.endsWith('.csv');
-  const isJsonl = selectedFile.name.endsWith('.jsonl');
-  const isJson = selectedFile.name.endsWith('.json');
+  const filename = selectedFile.name.toLowerCase();
+  const isCsv = filename.endsWith('.csv');
+  const isJsonl = filename.endsWith('.jsonl');
+  const isJson = filename.endsWith('.json');
 
   if (!isCsv && !isJsonl && !isJson) {
-  alert('Please upload a valid .jsonl, .json, or .csv file');
+  setImportError('Please upload a valid .jsonl, .json, or .csv file.');
   return;
   }
 
@@ -206,8 +236,13 @@ export default function ImportCentrePage() {
 
   const reader = new FileReader();
   reader.onload = (e) => {
-  setFileContent((e.target?.result as string) ||'');
+  if (sequence !== readSequence.current) return;
+  try {
+    const planned = planImportBatches((e.target?.result as string) || '', isCsv ? 'csv' : isJsonl ? 'jsonl' : 'json');
+    setBatches(planned); setBatchIndex(0); setFormat(planned[0].format); setFileContent(planned[0].content);
+  } catch (err) { setImportError(err instanceof Error ? err.message : String(err)); }
   };
+  reader.onerror = () => { if (sequence === readSequence.current) setImportError('Unable to read this file. Please select it again.'); };
   reader.readAsText(selectedFile);
   };
 
@@ -222,10 +257,13 @@ export default function ImportCentrePage() {
   // Step 1: Preview & Validate
   const handlePreviewAndValidate = async () => {
   if (!fileContent.trim()) {
-  alert('File is empty or not selected.');
+  setImportError('File is empty or still loading.');
   return;
   }
 
+  setImportError(null);
+  setCommitSummary(null);
+  setPreviewInput(null);
   setIsProcessing(true);
   setStatusMessage(`Validating questions and checking taxonomy against database...`);
 
@@ -250,12 +288,13 @@ export default function ImportCentrePage() {
   throw new Error(data.error ||'Failed to validate import');
   }
 
+  setPreviewInput({ content: fileContent, mapping: mappingKey });
   setPreviewSummary(data.summary);
   setInvalidRecords(data.invalidRecords || []);
   setPreviewSample(data.previewSample || []);
   setStatusMessage(null);
   } catch (err: any) {
-  alert(err.message ||'Validation error occurred');
+  setImportError(err.message || 'Validation error occurred');
   setStatusMessage(null);
   } finally {
   setIsProcessing(false);
@@ -264,8 +303,8 @@ export default function ImportCentrePage() {
 
   // Step 2: Commit Import (CRITICAL: Status enters Draft / Pending Review)
   const handleCommitImport = async () => {
-  if (!fileContent.trim()) {
-  alert('No file content to import.');
+  if (!canCommit || !fileContent.trim()) {
+  setImportError('File or mapping changed. Run a new preview before importing.');
   return;
   }
 
@@ -277,6 +316,7 @@ export default function ImportCentrePage() {
   return;
   }
 
+  setImportError(null);
   setIsProcessing(true);
   setStatusMessage('Importing questions into Supabase in Draft status...');
 
@@ -301,12 +341,15 @@ export default function ImportCentrePage() {
   throw new Error(data.error ||'Failed to commit import');
   }
 
+  setPreviewInput(null);
   setCommitSummary(data.summary);
+  setCompletedBatches(old => ({...old,[batchIndex]:{imported:data.summary.importedCount || 0,skipped:data.summary.failedCount || 0,id:data.batchId}}));
   setBatchId(data.batchId);
   setInvalidRecords(data.invalidRecords || []);
   setStatusMessage(null);
   } catch (err: any) {
-  alert(err.message ||'Import error occurred');
+  setImportError(err.message || 'Import error occurred');
+  setPreviewInput(null);
   setStatusMessage(null);
   } finally {
   setIsProcessing(false);
@@ -316,14 +359,9 @@ export default function ImportCentrePage() {
   return (
   <div className="space-y-6">
   {/* Header */}
-  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-700/80 pb-5">
+  <div className="ui-page-header">
   <div>
-  <div className="flex items-center space-x-2 text-xs text-amber-400 font-semibold tracking-wider uppercase mb-1">
-  <span>Module 04</span>
-  <span>•</span>
-  <span>Bulk Question Ingestion & Taxonomy Mapping</span>
-  </div>
-  <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+  <h1 className="ui-page-title flex items-center gap-2">
   <UploadCloud className="w-7 h-7 text-amber-400"/>
   <span>வினா பதிவேற்ற மையம் (Question Import Centre)</span>
   </h1>
@@ -356,7 +394,7 @@ export default function ImportCentrePage() {
   </div>
 
   {/* Syllabus Taxonomy Hierarchy Mapping Card */}
-  <div className="p-5 sm:p-6 rounded-3xl bg-slate-800/80 border border-slate-700/80 space-y-5 shadow-lg">
+  <div className="p-3 sm:p-6 rounded-3xl bg-slate-800/80 border border-slate-700/80 space-y-5 shadow-lg">
   <div className="flex items-center justify-between flex-wrap gap-2 border-b border-slate-700/60 pb-3">
   <div className="flex items-center space-x-2.5">
   <Layers className="w-5 h-5 text-amber-400"/>
@@ -365,12 +403,12 @@ export default function ImportCentrePage() {
   </h3>
   </div>
 
-  <div className="flex items-center space-x-2 text-xs">
+  <div className="flex flex-col items-start gap-1.5 text-xs w-full min-w-0 sm:flex-row sm:items-center sm:w-auto sm:max-w-full">
   <span className="text-slate-400">Mapping Strategy:</span>
   <select
   value={mappingStrategy}
   onChange={(e) => setMappingStrategy(e.target.value as MappingStrategy)}
-  className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-xs focus:ring-1 focus:ring-amber-500"
+  className="w-full min-w-0 max-w-full sm:w-auto px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-xs focus:ring-1 focus:ring-amber-500"
   >
   <option value="fill_missing_with_common">Option B1: Fill missing metadata only (Recommended)</option>
   <option value="override_with_common">Option B2: Override all with selected hierarchy</option>
@@ -601,7 +639,7 @@ export default function ImportCentrePage() {
   </div>
 
   {/* File Upload Zone */}
-  <div className="p-6 rounded-3xl bg-slate-800/80 border border-slate-700/80 space-y-4">
+  <div className="p-3 sm:p-6 rounded-3xl bg-slate-800/80 border border-slate-700/80 space-y-4">
   <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
   <div className="flex items-center space-x-2">
   <FileCode className="w-5 h-5 text-indigo-400"/>
@@ -610,7 +648,7 @@ export default function ImportCentrePage() {
   </h3>
   </div>
 
-  <div className="flex items-center space-x-2">
+  <div className="flex flex-wrap items-center gap-2 min-w-0">
   <span className="text-xs text-slate-400">Format:</span>
   {(['jsonl','json','csv'] as ImportFormat[]).map((fmt) => (
   <button
@@ -680,16 +718,34 @@ export default function ImportCentrePage() {
   )}
   </div>
 
+  {batches.length > 1 && <section className="ui-inset p-4 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="ui-section-title">Large file: {batches.length} safe batches</h3>
+      <span className="ui-muted">{completedCount}/{batches.length} processed · {totalImported} imported</span>
+    </div>
+    <p className="ui-muted">Each batch is previewed and imported separately. IDs were checked across the complete file. Nothing is published automatically. Errors refer to the current batch.</p>
+    <label className="block text-sm">Current batch
+      <select value={batchIndex} disabled={isProcessing} onChange={e=>selectBatch(Number(e.target.value))} className="ui-field w-full px-3 mt-1">
+        {batches.map((b,i)=><option key={i} value={i}>Batch {i+1} · records {b.start}–{b.end}{completedBatches[i] ? ' · imported' : reviewedEmptyBatches.includes(i) ? ' · skipped' : ''}</option>)}
+      </select>
+    </label>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="ui-button" disabled={isProcessing || batchIndex===0} onClick={()=>selectBatch(batchIndex-1)}>Previous</button>
+      <button type="button" className="ui-button" disabled={isProcessing || batchIndex===batches.length-1} onClick={()=>selectBatch(batchIndex+1)}>Next batch</button>
+      {previewIsCurrent && previewSummary?.validCount===0 && !reviewedEmptyBatches.includes(batchIndex) && !completedBatches[batchIndex] && <button type="button" className="ui-button" onClick={()=>setReviewedEmptyBatches(old=>[...old,batchIndex])}>Mark zero-valid batch reviewed</button>}
+    </div>
+    {completedBatches[batchIndex] && <p className="ui-muted">This batch was imported in this session: {completedBatches[batchIndex].id}. {completedBatches[batchIndex].imported} added, {completedBatches[batchIndex].skipped} skipped.</p>}
+  </section>}
   {/* Validation and Commit Action Buttons */}
   <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
   <span className="text-xs text-slate-400">
   {isProcessing ? statusMessage : file ?'Preview first. Existing IDs and all rows sharing a repeated ID will be skipped.':'Select a file to begin.'}
   </span>
 
-  <div className="flex items-center space-x-3">
+  <div className="flex flex-wrap items-center gap-2">
   <button
   onClick={handlePreviewAndValidate}
-  disabled={!file || isProcessing}
+  disabled={!file || !fileContent.trim() || isProcessing}
   className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition flex items-center space-x-2 cursor-pointer disabled:opacity-40"
   >
   <Eye className="w-4 h-4 text-amber-400"/>
@@ -698,7 +754,7 @@ export default function ImportCentrePage() {
 
   <button
   onClick={handleCommitImport}
-  disabled={!file || isProcessing || !previewSummary?.validCount}
+  disabled={!canCommit}
   className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center space-x-2 cursor-pointer disabled:opacity-40 shadow-lg shadow-amber-500/20"
   >
   <CheckCircle2 className="w-4 h-4"/>
@@ -708,8 +764,10 @@ export default function ImportCentrePage() {
   </div>
   </div>
 
+  {importError && <div role="alert" className="p-3 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-300 text-sm">{importError}</div>}
+  {previewSummary && !previewIsCurrent && !commitSummary && <p role="status" className="text-amber-400 text-sm">File or mapping changed. Run Preview &amp; Validate again before importing.</p>}
   {/* Validation Preview Dashboard */}
-  {previewSummary && (
+  {previewSummary && previewIsCurrent && (
   <div className="p-6 rounded-3xl bg-slate-800/90 border border-indigo-500/30 space-y-5 shadow-2xl">
   <div className="flex items-center justify-between border-b border-slate-700 pb-3">
   <div className="flex items-center space-x-2">
@@ -781,14 +839,27 @@ export default function ImportCentrePage() {
   </div>
   )}
 
+  </div>
+  )}
+
   {/* Invalid Records Error Table */}
-  {invalidRecords.length > 0 && (
-  <div className="space-y-2">
+  {(previewIsCurrent || commitSummary) && invalidRecords.length > 0 && (
+  <div className="p-4 sm:p-5 rounded-2xl border border-slate-700 bg-slate-900 space-y-3">
   <h4 className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
   <AlertTriangle className="w-4 h-4"/>
-  <span>Validation Errors Detected ({invalidRecords.length} records)</span>
+  <span>Validation errors ({invalidRecords.length} of {commitSummary?.failedCount ?? previewSummary?.invalidCount ?? invalidRecords.length} shown)</span>
   </h4>
-  <div className="max-h-60 overflow-y-auto border border-rose-500/30 rounded-2xl overflow-hidden">
+  <button type="button" onClick={() => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(invalidRecords, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'import-validation-errors.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }} className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-200">
+    <Download className="w-4 h-4" /> Download displayed errors
+  </button>
+  <div className="max-h-60 overflow-auto border border-rose-500/30 rounded-2xl">
   <table className="w-full text-left text-xs">
   <thead className="bg-rose-950/40 text-rose-200 border-b border-rose-900/60 font-semibold sticky top-0">
   <tr>
@@ -814,8 +885,6 @@ export default function ImportCentrePage() {
   </div>
   </div>
   )}
-  </div>
-  )}
 
   {/* Successful Commit Completion Banner */}
   {commitSummary && (
@@ -831,7 +900,7 @@ export default function ImportCentrePage() {
   </div>
   </div>
 
-  <div className="flex items-center space-x-3 pt-2">
+  <div className="flex flex-wrap items-center gap-3 pt-2">
   <Link
   href="/admin/verification"
   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center space-x-2 shadow-lg shadow-emerald-900/40"

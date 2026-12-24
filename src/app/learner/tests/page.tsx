@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import PortalLoading from '@/components/ui/PortalLoading';
 import { useLanguage } from '@/context/LanguageContext';
 import {
   FileCheck2,
@@ -43,7 +44,13 @@ interface AvailableTest {
 }
 
 export default function LearnerTestsPage() {
+  return <Suspense fallback={<PortalLoading />}><TestList /></Suspense>;
+}
+function TestList() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawExam = searchParams.get('exam') || '';
+  const examFilter = /^[a-zA-Z0-9_-]+$/.test(rawExam) && rawExam !== 'all' ? rawExam : '';
   const { lang, t } = useLanguage();
   const [tests, setTests] = useState<AvailableTest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,45 +58,24 @@ export default function LearnerTestsPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchTests = async () => {
-    let hasCache = false;
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('tnpsc_tests_list_v1');
-        if (cached) {
-          setTests(JSON.parse(cached));
-          setLoading(false);
-          hasCache = true;
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    if (!hasCache) setLoading(true);
-    try {
-      const res = await fetch('/api/learner/tests');
-      const data = await res.json();
-      if (res.ok) {
-        const list = data.tests || [];
-        setTests(list);
-        if (typeof window !== 'undefined') {
-          try {
-            sessionStorage.setItem('tnpsc_tests_list_v1', JSON.stringify(list));
-          } catch {
-            // Ignore storage quota errors
-          }
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load tests:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    fetchTests();
-  }, []);
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+    setTests([]);
+    const params = examFilter ? '?' + new URLSearchParams({ exam: examFilter }) : '';
+    fetch('/api/learner/tests' + params, { signal: controller.signal })
+      .then(async res => {
+        const data = await res.json();
+        if (!res.ok) throw new Error('Unable to load tests');
+        if (!controller.signal.aborted) setTests(data.tests || []);
+      })
+      .catch(err => { if (err.name !== 'AbortError') setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [examFilter, retry]);
 
   const handleStartTest = async (testId: string) => {
     setStartingId(testId);
@@ -149,14 +135,14 @@ export default function LearnerTestsPage() {
   return (
     <div className="space-y-6 pb-28 sm:pb-20">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="ui-page-header">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center space-x-2 text-xs text-indigo-400 font-semibold tracking-wider uppercase mb-1">
             <span>{t('தேர்வு மையம்', 'Test Centre')}</span>
             <span>•</span>
             <span>{t('மாதிரி வினாத்தாள்கள்', 'Mock Examinations')}</span>
           </div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2.5 break-words font-tamil">
+          <h1 className="ui-page-title flex items-center gap-2.5 font-tamil">
             <div className="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 shrink-0">
               <FileCheck2 className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
@@ -189,8 +175,10 @@ export default function LearnerTestsPage() {
         </div>
       </div>
 
+      {examFilter && <div className="ui-inset p-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm">{t('தேர்வு வடிகட்டி','Exam filter')}: {examFilter.replaceAll('_', ' ')}</span><Link className="ui-link" href="/learner/tests">{t('அனைத்தும்','Show all exams')}</Link></div>}
       {/* Exact TNPSC Group 4 Blueprint Launcher */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-purple-950/60 border border-indigo-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+      {(!examFilter || examFilter === 'group_4') && (
+      <div className="ui-panel flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-300 uppercase tracking-wider">
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -223,9 +211,12 @@ export default function LearnerTestsPage() {
         </button>
       </div>
 
+      )}
+
+      {loadError && <div role="alert" className="ui-inset p-3 flex flex-wrap items-center justify-between gap-2"><span>{t('தேர்வுகளை ஏற்ற முடியவில்லை', 'Could not load tests')}</span><button type="button" className="ui-button" onClick={() => setRetry(n => n + 1)}>{t('மீண்டும் முயற்சி', 'Retry')}</button></div>}
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 bg-slate-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-800">
-        <div className="flex items-center space-x-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] max-w-full w-full sm:w-auto">
+        <div className="flex items-center flex-wrap gap-1.5 max-w-full w-full sm:w-auto">
           {[
             { id: 'all', ta: 'அனைத்து தேர்வுகள்', en: 'All Papers' },
             { id: 'chapter_quiz', ta: 'பாடத் தேர்வுகள்', en: 'Lessons' },

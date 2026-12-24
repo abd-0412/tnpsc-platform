@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef, use, useMemo, useCallback } from'react';
+import { useState, useEffect, useRef, use, useMemo } from'react';
 import Link from'next/link';
 import { useRouter } from'next/navigation';
-import { get, set } from'idb-keyval';
 import { useLanguage } from'@/context/LanguageContext';
 import { normalizeOptionId, isMatchingOption } from'@/lib/option-utils';
+import { examClock } from '@/lib/exam-clock';
 import { getOfflineTest, saveOfflineSubmission } from'@/lib/offline-storage';
 import {
   Clock,
@@ -78,6 +78,7 @@ interface AttemptItem {
 
 interface TestAttempt {
   id: string;
+  user_id?: string;
   title_ta: string;
   title_en: string;
   duration_minutes: number;
@@ -158,10 +159,9 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   const [briefingConfirmed, setBriefingConfirmed] = useState(false);
 
   // Player state: default to OMR Shading Mode
-  const [viewMode, setViewMode] = useState<'omr'|'standard'>('omr');
-  const [sidebarTab, setSidebarTab] = useState<'omr_matrix'|'status_grid'>('omr_matrix');
+  const [sidebarTab, setSidebarTab] = useState<'omr_matrix'|'status_grid'>('status_grid');
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
-  const [totalElapsed, setTotalElapsed] = useState<number>(0);
+
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   // Submit modal
@@ -187,29 +187,43 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   };
 
   // Question-by-Question Micro-Time Tracking (Phase 11: Speed Analytics)
+  const latestItems = useRef<AttemptItem[]>([]);
+  const elapsedRef = useRef(0);
+  const deadlineRef = useRef(0);
+  const localKey = useRef('');
+  const pending = useRef<Record<string, Partial<AttemptItem>>>({});
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const busy = useRef(false);
+  const autoSubmit = useRef(false);
+  const submitLatest = useRef<() => void>(() => {});
+  const [saveStatus, setSaveStatus] = useState('Not started');
+  const [submitError, setSubmitError] = useState('');
+  const updateItems = (next: AttemptItem[]) => { latestItems.current = next; setItems(next); };
   const prevIndexRef = useRef(currentIndex);
+  const persist = () => {
+    if (!localKey.current) return;
+    try {
+      localStorage.setItem(localKey.current, JSON.stringify({ pending: pending.current, elapsed: elapsedRef.current, deadline: deadlineRef.current, index: prevIndexRef.current }));
+    } catch { setSaveStatus('Local backup unavailable'); }
+  };
   const questionActiveStartRef = useRef<number>(Date.now());
 
   useEffect(() => {
-  const prevIdx = prevIndexRef.current;
-  if (prevIdx !== currentIndex) {
-  const elapsed = Math.max(1, Math.round((Date.now() - questionActiveStartRef.current) / 1000));
-  questionActiveStartRef.current = Date.now();
-  prevIndexRef.current = currentIndex;
-
-  setItems((prev) =>
-  prev.map((it, idx) => {
-  if (idx === prevIdx) {
-  return {
-  ...it,
-  time_spent_seconds: (it.time_spent_seconds || 0) + elapsed,
-  };
-  }
-  return it;
-  })
-  );
-  }
-  }, [currentIndex]);
+    const prev = prevIndexRef.current;
+    if (prev === currentIndex) return;
+    if (briefingConfirmed && deadlineRef.current && !busy.current) {
+      const elapsed = Math.max(0, Math.floor((Math.min(Date.now(), deadlineRef.current) - questionActiveStartRef.current) / 1000));
+      const item = latestItems.current[prev];
+      if (item && elapsed) {
+        const next = {...item, time_spent_seconds: (item.time_spent_seconds || 0) + elapsed};
+        updateItems(latestItems.current.map((it, i) => i === prev ? next : it));
+        syncItemToBackend(next);
+      }
+    }
+    prevIndexRef.current = currentIndex;
+    questionActiveStartRef.current = Date.now();
+    persist();
+  }, [currentIndex, briefingConfirmed]);
 
   // Auto-scroll active question row in OMR matrix smoothly into view & reset question viewport
   useEffect(() => {
@@ -256,7 +270,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   question_snapshot: q,
   }));
 
-  setItems(offlineItems);
+  updateItems(offlineItems);
   setTimeRemaining(offlineTest.durationMinutes * 60);
   setLoading(false);
   return;
@@ -280,27 +294,25 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   return;
   }
 
+  if (data.attempt.status !== 'in_progress') throw new Error('This attempt is closed');
   setAttempt(data.attempt);
   let loadedItems: AttemptItem[] = data.items || [];
 
-  // Check IndexedDB local cache for unsynced responses
-  const cached = await get(`tnpsc_attempt_${attemptId}`);
-  if (cached && cached.items) {
-  const cachedMap = new Map(cached.items.map((i: any) => [i.question_id, i]));
-  loadedItems = loadedItems.map((item) => {
-  const c = cachedMap.get(item.question_id) as AttemptItem | undefined;
-  if (c) {
-  return {
-  ...item,
-  selected_answer: c.selected_answer,
-  is_answered: c.is_answered,
-  is_marked_for_review: c.is_marked_for_review,
-  };
+  // Restore only unacknowledged changes, scoped to the authenticated account.
+  localKey.current = data.attempt.user_id ? 'tnpsc-exam-v2:' + data.attempt.user_id + ':' + attemptId : '';
+  let cached: any = null;
+  try { cached = localKey.current ? JSON.parse(localStorage.getItem(localKey.current) || 'null') : null; } catch {}
+  if (cached?.pending && typeof cached.pending === 'object') {
+    loadedItems = loadedItems.map(item => {
+      const patch = cached.pending[item.question_id];
+      if (!patch || (patch.selected_answer !== null && !['A','B','C','D','E'].includes(patch.selected_answer?.option_id))) return item;
+      const safe = { selected_answer: patch.selected_answer, is_answered: !!patch.selected_answer, is_marked_for_review: !!patch.is_marked_for_review, time_spent_seconds: Math.max(item.time_spent_seconds || 0, Number(patch.time_spent_seconds) || 0) };
+      pending.current[item.question_id] = safe;
+      return {...item, ...safe};
+    });
+    if (Number.isInteger(cached.index)) { const index = Math.max(0, Math.min(loadedItems.length-1, cached.index)); prevIndexRef.current = index; setCurrentIndex(index); }
   }
-  return item;
-  });
-  }
-
+  setSaveStatus(Object.keys(pending.current).length ? 'Recovered unsynced answers' : 'Synced');
   const normalizedLoadedItems = loadedItems.map((item) => {
   let sel = item.selected_answer;
   if (sel) {
@@ -313,47 +325,23 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   };
   });
 
-  setItems(normalizedLoadedItems);
+  updateItems(normalizedLoadedItems);
 
   // Calculate timer
   const totalDurationSec = (data.attempt.duration_minutes || 60) * 60;
-  const elapsed = data.attempt.total_time_seconds || 0;
+  const elapsed = Math.min(totalDurationSec, Math.max(0, data.attempt.total_time_seconds || 0, Number(cached?.elapsed) || 0));
+  const savedDeadline = Number(cached?.deadline) || 0;
+  deadlineRef.current = savedDeadline ? Math.min(savedDeadline, Date.now() + (totalDurationSec - elapsed)*1000) : 0;
+  elapsedRef.current = elapsed;
   const remaining = Math.max(0, totalDurationSec - elapsed);
   setTimeRemaining(remaining);
-  setTotalElapsed(elapsed);
+
 
   // If user already took time, skip briefing
-  if (elapsed > 0) {
+  if (elapsed > 0 || deadlineRef.current) {
   setBriefingConfirmed(true);
   }
   } catch (err: any) {
-  // Fallback to offline test if network failed
-  const offlineFallback = await getOfflineTest(attemptId);
-  if (offlineFallback) {
-  setAttempt({
-  id: offlineFallback.id,
-  title_ta: offlineFallback.title,
-  title_en: offlineFallback.examTitle,
-  duration_minutes: offlineFallback.durationMinutes,
-  total_questions: offlineFallback.totalQuestions || offlineFallback.questions.length,
-  total_time_seconds: 0,
-  status:'in_progress',
-  });
-  const offlineItems: AttemptItem[] = offlineFallback.questions.map((q: any, idx: number) => ({
-  id:`off-item-${q.id || idx}`,
-  question_id: q.id ||`q-${idx}`,
-  question_order: idx + 1,
-  selected_answer: null,
-  is_answered: false,
-  is_marked_for_review: false,
-  time_spent_seconds: 0,
-  question_snapshot: q,
-  }));
-  setItems(offlineItems);
-  setTimeRemaining(offlineFallback.durationMinutes * 60);
-  return;
-  }
-
   alert(err.message ||'Error loading test');
   router.push('/learner/tests');
   } finally {
@@ -364,178 +352,118 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   loadTest();
   }, [attemptId, router]);
 
-  // Anti-tamper Countdown Timer
-  useEffect(() => {
-  if (!briefingConfirmed || loading || !attempt || attempt.status ==='completed') return;
-
-  timerRef.current = setInterval(() => {
-  setTimeRemaining((prev) => {
-  if (prev <= 1) {
-  clearInterval(timerRef.current!);
-  handleFinalSubmit(); // Auto-submit on time expiry
-  return 0;
-  }
-  return prev - 1;
-  });
-
-  setTotalElapsed((prev) => prev + 1);
-  }, 1000);
-
-  return () => {
-  if (timerRef.current) clearInterval(timerRef.current);
+  const startExam = () => {
+    if (!deadlineRef.current) deadlineRef.current = Date.now() + timeRemaining * 1000;
+    questionActiveStartRef.current = Date.now();
+    persist();
+    setBriefingConfirmed(true);
   };
+
+  useEffect(() => {
+    if (!briefingConfirmed || loading || !attempt || attempt.status !== 'in_progress') return;
+    if (!deadlineRef.current) deadlineRef.current = Date.now() + Math.max(0, attempt.duration_minutes*60 - elapsedRef.current)*1000;
+    questionActiveStartRef.current = Date.now();
+    let lastPersist = 0;
+    const tick = () => {
+      const {remaining, elapsed} = examClock(attempt.duration_minutes*60, deadlineRef.current, Date.now(), elapsedRef.current);
+      elapsedRef.current = elapsed;
+      setTimeRemaining(remaining);
+
+      if (Date.now() - lastPersist > 5000 || remaining === 0) { persist(); lastPersist = Date.now(); }
+      if (!remaining && !autoSubmit.current && !busy.current) { autoSubmit.current = true; submitLatest.current(); }
+    };
+    tick();
+    timerRef.current = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); document.removeEventListener('visibilitychange', tick); };
   }, [briefingConfirmed, loading, attempt]);
 
-  // Periodic Auto-save to Supabase & IndexedDB
-  const syncItemToBackend = useCallback(async (item: AttemptItem) => {
-  try {
-  await set(`tnpsc_attempt_${attemptId}`, {
-  items,
-  totalElapsed,
-  });
+  const syncItemToBackend = (item: AttemptItem) => {
+    if (attemptId.startsWith('offline-')) return;
+    const patch = { selected_answer: item.selected_answer, is_answered: item.is_answered, is_marked_for_review: item.is_marked_for_review, time_spent_seconds: item.time_spent_seconds };
+    pending.current[item.question_id] = patch;
+    persist();
+    setSaveStatus('Saving...');
+    queue.current = queue.current.catch(() => {}).then(async () => {
+      // Skip obsolete queued snapshots; the newer snapshot will be sent next.
+      if (busy.current || pending.current[item.question_id] !== patch) return;
+      try {
+        const res = await fetch('/api/learner/tests/' + attemptId, {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({question_id: item.question_id, ...patch, elapsed_seconds: elapsedRef.current}),
+          signal: AbortSignal.timeout(8000)
+        });
+        if (!res.ok) throw new Error('Save failed');
+        if (pending.current[item.question_id] === patch) delete pending.current[item.question_id];
+        persist();
+        setSaveStatus(Object.keys(pending.current).length ? 'Changes pending' : 'Synced');
+      } catch { setSaveStatus('Not synced - retry on submit'); }
+    });
+  };
 
-  fetch(`/api/learner/tests/${attemptId}`, {
-  method:'POST',
-  headers: {'Content-Type':'application/json'},
-  body: JSON.stringify({
-  question_id: item.question_id,
-  selected_answer: item.selected_answer,
-  is_answered: item.is_answered,
-  is_marked_for_review: item.is_marked_for_review,
-  elapsed_seconds: totalElapsed,
-  }),
-  }).catch((e) => console.error('Background sync failed:', e));
-  } catch (e) {
-  console.error(e);
-  }
-  }, [attemptId, items, totalElapsed]);
-
-  // Shading handler for Option A, B, C, D, or E
+  const canEdit = () => briefingConfirmed && !busy.current && deadlineRef.current > Date.now();
+  const changeItem = (index: number, patch: Partial<AttemptItem>) => {
+    if (!canEdit() || !latestItems.current[index]) return;
+    const next = {...latestItems.current[index], ...patch};
+    updateItems(latestItems.current.map((it, i) => i === index ? next : it));
+    syncItemToBackend(next);
+  };
   const handleShadeOption = (optionId: string, targetIndex: number = currentIndex) => {
-  const updated = [...items];
-  const targetItem = updated[targetIndex];
-  if (!targetItem) return;
-
-  const normId = normalizeOptionId(optionId);
-  targetItem.selected_answer = { option_id: normId };
-  targetItem.is_answered = true;
-  setItems(updated);
-  syncItemToBackend(targetItem);
+    const normId = normalizeOptionId(optionId);
+    if (['A','B','C','D','E'].includes(normId)) changeItem(targetIndex, {selected_answer: {option_id: normId}, is_answered: true});
   };
-
-  const handleClearResponse = () => {
-  const updated = [...items];
-  const current = updated[currentIndex];
-  current.selected_answer = null;
-  current.is_answered = false;
-  setItems(updated);
-  syncItemToBackend(current);
-  };
-
-  const handleToggleMarkForReview = () => {
-  const updated = [...items];
-  const current = updated[currentIndex];
-  current.is_marked_for_review = !current.is_marked_for_review;
-  setItems(updated);
-  syncItemToBackend(current);
-  };
+  const handleClearResponse = () => changeItem(currentIndex, {selected_answer: null, is_answered: false});
+  const handleToggleMarkForReview = () => changeItem(currentIndex, {is_marked_for_review: !latestItems.current[currentIndex]?.is_marked_for_review});
 
   const handleFinalSubmit = async () => {
-  setSubmitting(true);
-  if (timerRef.current) clearInterval(timerRef.current);
-
-  // Flush any remaining active time on the current question
-  const elapsedOnCurrent = Math.max(1, Math.round((Date.now() - questionActiveStartRef.current) / 1000));
-  const itemsPayload = items.map((it, idx) => {
-  const addedTime = idx === currentIndex ? elapsedOnCurrent : 0;
-  return {
-  question_id: it.question_id,
-  time_spent_seconds: (it.time_spent_seconds || 0) + addedTime,
+    if (busy.current || !attempt || !briefingConfirmed) return;
+    busy.current = true;
+    setSubmitting(true);
+    setSubmitError('');
+    const {remaining, elapsed} = examClock(attempt.duration_minutes*60, deadlineRef.current, Date.now(), elapsedRef.current);
+    elapsedRef.current = elapsed;
+    const elapsedOnCurrent = Math.max(0, Math.floor((Math.min(Date.now(), deadlineRef.current) - questionActiveStartRef.current) / 1000));
+    const itemsPayload = latestItems.current.map((it, idx) => ({
+      question_id: it.question_id, selected_answer: it.selected_answer,
+      is_marked_for_review: !!it.is_marked_for_review,
+      time_spent_seconds: (it.time_spent_seconds || 0) + (idx === currentIndex ? elapsedOnCurrent : 0)
+    }));
+    try {
+      if (attemptId.startsWith('offline-')) {
+        await saveOfflineSubmission({
+          id: 'sub-' + Date.now(), testId: attemptId, testTitle: attempt.title_ta,
+          submittedAt: new Date().toISOString(),
+          answers: Object.fromEntries(itemsPayload.filter(it => it.selected_answer).map(it => [it.question_id, it.selected_answer!.option_id])),
+          timeSpentSeconds: Object.fromEntries(itemsPayload.map(it => [it.question_id, it.time_spent_seconds])),
+          timeRemainingSeconds: remaining, synced: false
+        });
+        router.replace('/learner/offline');
+        return;
+      }
+      await queue.current;
+      const res = await fetch('/api/learner/tests/' + attemptId, {
+        method: 'PUT', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({total_time_seconds: elapsedRef.current, responses: itemsPayload})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Submission failed');
+      if (localKey.current) { try { localStorage.removeItem(localKey.current); } catch {} localKey.current = ''; }
+      if (timerRef.current) clearInterval(timerRef.current);
+      router.replace('/learner/tests/results/' + attemptId);
+    } catch (err: any) {
+      busy.current = false;
+      setSubmitting(false);
+      setSubmitError((err.message || 'Submission failed') + ' - your answers are still here. Retry submission.');
+      setSubmitModalOpen(true);
+      persist();
+    }
   };
-  });
-
-  // Handle offline-only test or when offline
-  if (attemptId.startsWith('offline-') || (typeof navigator !=='undefined'&& !navigator.onLine)) {
-  const ansMap: Record<string, string> = {};
-  const timeMap: Record<string, number> = {};
-  items.forEach((it, idx) => {
-  if (it.selected_answer?.option_id) {
-  ansMap[it.question_id] = it.selected_answer.option_id;
-  }
-  timeMap[it.question_id] = (it.time_spent_seconds || 0) + (idx === currentIndex ? elapsedOnCurrent : 0);
-  });
-
-  await saveOfflineSubmission({
-  id:`sub-${Date.now()}`,
-  testId: attemptId,
-  testTitle: attempt?.title_ta ||'TNPSC Offline Test',
-  submittedAt: new Date().toISOString(),
-  answers: ansMap,
-  timeSpentSeconds: timeMap,
-  timeRemainingSeconds: timeRemaining,
-  synced: false,
-  });
-
-  alert(
-  lang ==='ta'
-  ?'உங்கள் தேர்வு ஆஃப்லைனில் வெற்றிகரமாக சேமிக்கப்பட்டது! இணையம் வந்ததும் தானாக ஒத்திசைக்கப்படும்.'
-  :'Test saved offline! It will sync automatically when your device reconnects.'
-  );
-  router.replace('/learner/offline');
-  return;
-  }
-
-  try {
-  const res = await fetch(`/api/learner/tests/${attemptId}`, {
-  method:'PUT',
-  headers: {'Content-Type':'application/json'},
-  body: JSON.stringify({
-  total_time_seconds: totalElapsed,
-  items: itemsPayload,
-  }),
-  });
-
-  const data = await res.json();
-  if (!res.ok) {
-  throw new Error(data.error ||'Submission failed');
-  }
-
-  router.replace(`/learner/tests/results/${attemptId}`);
-  } catch (err: any) {
-  // Save offline fallback if network suddenly dropped during submission
-  const ansMap: Record<string, string> = {};
-  const timeMap: Record<string, number> = {};
-  items.forEach((it, idx) => {
-  if (it.selected_answer?.option_id) {
-  ansMap[it.question_id] = it.selected_answer.option_id;
-  }
-  timeMap[it.question_id] = (it.time_spent_seconds || 0) + (idx === currentIndex ? elapsedOnCurrent : 0);
-  });
-
-  await saveOfflineSubmission({
-  id:`sub-${Date.now()}`,
-  testId: attemptId,
-  testTitle: attempt?.title_ta ||'TNPSC Test',
-  submittedAt: new Date().toISOString(),
-  answers: ansMap,
-  timeSpentSeconds: timeMap,
-  timeRemainingSeconds: timeRemaining,
-  synced: false,
-  });
-
-  alert(
-  lang ==='ta'
-  ?'இணைய தொடர்பு துண்டிக்கப்பட்டது. தேர்வு உங்கள் சாதனத்தில் பத்திரமாக சேமிக்கப்பட்டுள்ளது! இணையம் வந்ததும் Sync செய்யப்படும்.'
-  :'Network disconnected. Test attempt saved offline! Will sync once reconnected.'
-  );
-  router.replace('/learner/offline');
-  }
-  };
+  submitLatest.current = handleFinalSubmit;
 
   // Keyboard Shading Shortcuts: 1-5 or A-E
   useEffect(() => {
   const handleKeyDown = (e: KeyboardEvent) => {
-  if (['INPUT','TEXTAREA','SELECT'].includes((e.target as HTMLElement)?.tagName)) {
+  if (!briefingConfirmed || submitModalOpen || !canEdit() || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest('input,textarea,select,button,[contenteditable=true]')) {
   return;
   }
 
@@ -563,7 +491,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
 
   window.addEventListener('keydown', handleKeyDown);
   return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, items.length]);
+  }, [currentIndex, items.length, briefingConfirmed, submitModalOpen, submitting]);
 
   if (loading || !attempt) {
   return (
@@ -580,7 +508,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   <p className="text-xs text-slate-400 mt-1.5 max-w-xs font-tamil leading-relaxed">
   {t(
 'நேரக் கட்டுப்பாடு, OMR விடைத்தாள் மற்றும் வினாக்கள் தொகுக்கப்படுகின்றன...',
-'Configuring anti-tamper timer, OMR sheet and questions snapshot...'
+'Configuring countdown timer, OMR sheet and questions snapshot...'
   )}
   </p>
   <div className="w-48 h-1.5 bg-slate-850 rounded-full mt-5 overflow-hidden">
@@ -743,7 +671,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   {/* Action Buttons: 100% Full-Width Responsive */}
   <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
   <button
-  onClick={() => setBriefingConfirmed(true)}
+  onClick={startExam}
   className="flex-1 py-3.5 px-4 bg-gradient-to-r from-indigo-600 via-indigo-500 to-indigo-600 hover:from-indigo-500 hover:to-indigo-400 text-white font-extrabold rounded-xl shadow-lg shadow-indigo-600/30 transition text-sm flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
   >
   <span className="font-tamil">{t('OMR மாதிரித் தேர்வைத் தொடங்கு','Start OMR Mock Examination')}</span>
@@ -770,6 +698,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
 
   // Question numbers summary
   const answeredCount = items.filter((i) => i.is_answered).length;
+  const optionECount = items.filter(i => normalizeOptionId(i.selected_answer?.option_id) === 'E').length;
   const reviewCount = items.filter((i) => i.is_marked_for_review).length;
   const unansweredCount = items.length - answeredCount;
 
@@ -796,7 +725,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   <div className="fixed inset-0 w-full h-[100dvh] bg-slate-950 text-slate-100 flex flex-col overflow-hidden z-50">
   {/* Top Test Navigation Bar */}
   <header className="bg-slate-900 border-b border-slate-800 px-2.5 sm:px-4 py-2 shrink-0 z-30 shadow-md">
-  <div className="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-3">
+  <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
   {/* Left: Q Counter (visible on mobile too) & Timer */}
   <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
   {/* Question Pill */}
@@ -805,7 +734,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   <span className="hidden sm:inline">Q {currentIndex + 1} / {items.length}</span>
   </span>
 
-  {/* Anti-tamper Countdown Timer (always visible, compact on mobile) */}
+  {/* Countdown Timer (always visible, compact on mobile) */}
   <div
   className={`flex items-center space-x-1.5 px-2 sm:px-2.5 py-1 rounded-lg border font-mono text-xs sm:text-sm font-bold tracking-wider shrink-0 ${
   isTimeCritical
@@ -857,6 +786,8 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   </button>
   </div>
   </div>
+  <div role="status" className="max-w-7xl mx-auto mt-1 flex flex-wrap justify-between gap-2 text-xs text-slate-400"><span>{attemptId.startsWith("offline-") ? "Offline test" : saveStatus}</span><span>{optionECount} Option E | {unansweredCount} blank</span><span>{timeRemaining === 0 ? "Time is up - submit or retry." : "Timer continues in background."}</span></div>
+  {submitError && <p role="alert" className="text-rose-300 text-xs mt-1">{submitError}</p>}
   </header>
 
   {/* Main Examination Body - Screen-Fit Cockpit Layout */}
@@ -889,7 +820,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   {/* Question Content & Options (Flex-1 scrollable with smooth touch scrolling) */}
   <div ref={questionContentRef} className="flex-1 min-h-0 overflow-y-auto touch-pan-y px-3 sm:px-6 py-3 sm:py-3.5 space-y-2.5 sm:space-y-3.5 pb-6">
   {/* Question Text */}
-  <h3 className={`text-base sm:text-lg font-medium text-white leading-relaxed whitespace-pre-line break-words ${lang ==='ta'?'font-tamil':''}`}>
+  <h3 className={`ui-reading font-medium ${lang ==='ta'?'font-tamil':''}`}>
   {activeQuestionText}
   </h3>
 
@@ -898,10 +829,11 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   {regularOptions.map((opt) => {
   const isSelected = isMatchingOption(currentSelectedOpt, opt.id);
   return (
-  <label
+  <button type="button"
   key={opt.id}
+  aria-pressed={isSelected}
   onClick={() => handleShadeOption(opt.id)}
-  className={`flex items-center space-x-3 p-2.5 sm:p-3 rounded-xl border cursor-pointer transition select-none ${
+  className={`ui-question-option flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors select-none text-left w-full ${
   isSelected
   ?'bg-indigo-950/80 border-indigo-400 ring-1 ring-indigo-400 text-white shadow-sm'
   :'bg-slate-950/60 border-slate-800 hover:border-slate-700 text-slate-300'
@@ -917,19 +849,19 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   {opt.id}
   </div>
 
-  <span className={`text-xs sm:text-sm leading-snug flex-1 break-words ${lang ==='ta'?'font-tamil':''}`}>
+  <span className={`ui-option-text flex-1 min-w-0 ${lang ==='ta'?'font-tamil':''}`}>
   {opt.text}
   </span>
-  </label>
+  </button>
   );
   })}
   </div>
 
   {/* Option E (Answer Not Known) - Compact Horizontal Strip */}
   {optionE && (
-  <label
+  <button type="button" aria-pressed={currentSelectedOpt === 'E'}
   onClick={() => handleShadeOption('E')}
-  className={`flex items-center space-x-3 px-3.5 py-2 rounded-xl border cursor-pointer transition select-none ${
+  className={`ui-question-option w-full flex items-center gap-3 px-3.5 py-2 rounded-xl border cursor-pointer transition select-none text-left ${
   currentSelectedOpt ==='E'
   ?'bg-amber-950/70 border-amber-500 text-amber-200 ring-1 ring-amber-500 shadow-sm'
   :'bg-slate-950/40 border-slate-800/80 hover:border-amber-500/40 text-slate-400'
@@ -952,7 +884,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   (TNPSC Mandatory)
   </span>
   </div>
-  </label>
+  </button>
   )}
   </div>
 
@@ -1380,6 +1312,7 @@ export default function TestPlayerPage({ params }: { params: Promise<{ id: strin
   </div>
 
   {/* TNPSC Option E Advisory */}
+  {submitError && <p role="alert" className="text-rose-300 text-sm">{submitError}</p>}
   {unansweredCount > 0 && (
   <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-200 flex items-start space-x-2.5 font-tamil leading-relaxed">
   <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5"/>

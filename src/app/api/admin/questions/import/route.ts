@@ -1,3 +1,4 @@
+import { IMPORT_MAX_BYTES } from '@/lib/import-batches';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { QuestionSchema } from '@/lib/schemas/question';
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'File content must be provided as text' }, { status: 400 });
     }
 
+    if (new TextEncoder().encode(content).length > IMPORT_MAX_BYTES) return NextResponse.json({error:'Import batch is too large. Split JSON/JSONL in the import page or use smaller CSV files.'}, {status:413});
     const rawRecords: Array<{ raw: any; lineIndex: number }> = [];
 
     if (format === 'csv') {
@@ -86,6 +88,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (rawRecords.length > 1000) return NextResponse.json({error:'Maximum 1,000 records per request. Split this file into smaller batches.'}, {status:413});
     if (rawRecords.length === 0) {
       return NextResponse.json({ error: 'No valid records found in the uploaded file' }, { status: 400 });
     }
@@ -119,10 +122,9 @@ export async function POST(request: NextRequest) {
     }
     const ids = [...counts.keys()];
     const existingDbIdSet = new Set<string>();
-    for (let i = 0; i < ids.length; i += 50) {
-      const {data, error} = await supabase.from('questions').select('id').in('id', ids.slice(i, i + 50));
-      if (error) throw error;
-      for (const row of data) existingDbIdSet.add(row.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const results = await Promise.all(Array.from({length: Math.ceil(Math.min(200, ids.length-i)/50)}, (_,j) => supabase.from('questions').select('id').in('id', ids.slice(i+j*50, i+(j+1)*50))));
+      for (const {data,error} of results) { if (error) throw error; for (const row of data || []) existingDbIdSet.add(row.id); }
     }
 
     const validQuestions: any[] = [];

@@ -1,3 +1,4 @@
+import { ADMIN_ACTION_LIMIT, collectMatchingIds, normalizeQuestionIds, searchQuestionFilter } from '@/lib/admin-workflow';
 import {answerIssues} from '@/lib/bank-quality';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -19,11 +20,11 @@ export async function GET(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('role')
+      .select('role, is_active')
       .eq('id', user.id)
       .single();
 
-    if (profile?.role !== 'admin') {
+    if (profile?.role !== 'admin' || !profile?.is_active) {
       return NextResponse.json({ error: 'Forbidden. Admin role required.' }, { status: 403 });
     }
 
@@ -31,8 +32,8 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || 'draft';
     const search = searchParams.get('q') || '';
     const subject = searchParams.get('subject') || '';
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '10', 10);
+    const page = Math.max(1, Math.min(100000, parseInt(searchParams.get('page') || '1', 10) || 1));
+    const limit = Math.max(1, Math.min(50, parseInt(searchParams.get('limit') || '10', 10) || 10));
     const offset = (page - 1) * limit;
 
     let query = supabase
@@ -56,9 +57,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (search) {
-      query = query.or(
-        `texts->ta->>question.ilike.%${search}%,texts->en->>question.ilike.%${search}%,id.ilike.%${search}%`
-      );
+      query = query.or(searchQuestionFilter(search));
     }
 
     const { data: questions, count, error } = await query;
@@ -114,17 +113,18 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('id, full_name, role')
+      .select('id, full_name, role, is_active')
       .eq('id', user.id)
       .single();
 
-    if (profile?.role !== 'admin') {
+    if (profile?.role !== 'admin' || !profile?.is_active) {
       return NextResponse.json({ error: 'Forbidden. Admin role required.' }, { status: 403 });
     }
 
     const body = await request.json();
     const { questionIds, action, comment, reason, selectAllMatching, filters, excludedIds } = body;
     const finalReason = reason || comment || '';
+    if (['approve','publish'].includes(action) && (selectAllMatching || body.attest !== true)) return NextResponse.json({error:'Explicitly select reviewed questions and confirm factual review before publishing.'}, {status:400});
 
     let resolvedQuestionIds: string[] = [];
 
@@ -147,16 +147,14 @@ export async function POST(request: NextRequest) {
         vQuery = vQuery.eq('syllabus->>subject_id', filters.subject);
       }
       if (filters.q) {
-        vQuery = vQuery.or(`texts->ta->>question.ilike.%${filters.q}%,texts->en->>question.ilike.%${filters.q}%,id.ilike.%${filters.q}%`);
+        vQuery = vQuery.or(searchQuestionFilter(filters.q));
       }
-      const { data: vMatched, error: vErr } = await vQuery;
-      if (vErr) return NextResponse.json({ error: vErr.message }, { status: 500 });
-      const exSet = new Set(excludedIds || []);
-      resolvedQuestionIds = (vMatched || []).map((r: any) => r.id).filter((id: string) => !exSet.has(id));
+      resolvedQuestionIds = await collectMatchingIds((from, to) => vQuery.order('id').range(from, to), excludedIds);
     } else {
-      resolvedQuestionIds = Array.isArray(questionIds) ? questionIds : [];
+      resolvedQuestionIds = normalizeQuestionIds(questionIds);
     }
 
+    if (resolvedQuestionIds.length > ADMIN_ACTION_LIMIT) return NextResponse.json({error: `Select at most ${ADMIN_ACTION_LIMIT} questions per action. Narrow the filters or select individual pages. No changes were made.`}, {status:400});
     if (!resolvedQuestionIds || resolvedQuestionIds.length === 0) {
       return NextResponse.json({ error: 'At least one Question ID is required' }, { status: 400 });
     }
@@ -211,7 +209,7 @@ export async function POST(request: NextRequest) {
       const chunk = resolvedQuestionIds.slice(i, i + chunkSize);
       const { data: chunkData, error: fetchErr } = await supabase
         .from('questions')
-        .select('id, workflow, texts, answer')
+        .select('id, workflow, texts, answer, is_archived, deleted_at')
         .in('id', chunk);
 
       if (fetchErr) {
@@ -224,9 +222,11 @@ export async function POST(request: NextRequest) {
 
     const auditLogs: AuditLogEntry[] = [];
     const successfulIds: string[] = [];
-    const failedRecords: Array<{ id: string; reason: string }> = [];
+    const fetchedIds = new Set(existingQuestions.map(q => q.id));
+    const failedRecords: Array<{ id: string; reason: string }> = resolvedQuestionIds.filter(id => !fetchedIds.has(id)).map(id => ({id, reason:'Question not found'}));
 
     for (const q of existingQuestions || []) {
+      if (q.is_archived || q.deleted_at) { failedRecords.push({id:q.id, reason:'Question is archived or deleted'}); continue; }
       const currentWorkflow = q.workflow || { status: 'draft', verification_comments: [] };
       const currentStatus = currentWorkflow.status || 'draft';
       const history = Array.isArray(currentWorkflow.history) ? [...currentWorkflow.history] : [];
@@ -271,7 +271,7 @@ export async function POST(request: NextRequest) {
 
       try {
         if (action === 'archive') {
-          await supabase
+          const { data: updatedRow, error: updateError } = await supabase
             .from('questions')
             .update({
               is_archived: true,
@@ -284,7 +284,8 @@ export async function POST(request: NextRequest) {
               },
               updated_at: now,
             })
-            .eq('id', q.id);
+            .eq('id', q.id).select('id').maybeSingle();
+          if (updateError || !updatedRow) throw new Error(updateError?.message || 'Question no longer writable or missing');
 
           auditLogs.push({
             userId: user.id,
@@ -305,14 +306,15 @@ export async function POST(request: NextRequest) {
             history,
           };
 
-          await supabase
+          const { data: updatedRow, error: updateError } = await supabase
             .from('questions')
             .update({
               is_archived: false,
               workflow: updatedWorkflow,
               updated_at: now,
             })
-            .eq('id', q.id);
+            .eq('id', q.id).select('id').maybeSingle();
+          if (updateError || !updatedRow) throw new Error(updateError?.message || 'Question no longer writable or missing');
 
           auditLogs.push({
             userId: user.id,

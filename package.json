@@ -30,9 +30,13 @@
     "gs:search-source": "python -X utf8 scripts/gs-textbook-index.py search",
     "gs:validate-batch": "node scripts/gs-batch-pipeline.mjs --validate",
     "gs:import-drafts": "node scripts/gs-batch-pipeline.mjs --import-drafts",
-    "verify:release": "npm run test:phase1 && npm run test:phase2 && npm run test:hybrid && npm run test:release && npm run test:grading && npm run test:phase4 && npm run test:gs-polity && npm run test:gs-pipeline && tsc --noEmit",
+    "verify:release": "npm run test:phase1 && npm run test:phase2 && npm run test:hybrid && npm run test:release && npm run test:grading && npm run test:phase4 && npm run test:gs-polity && npm run test:gs-pipeline && npm run test:portal-experience && npm run test:admin-workflow && npm run test:study-plan && npm run test:offline-security && tsc --noEmit",
     "review:high-risk": "python -X utf8 scripts/high-risk-review.py && python -X utf8 scripts/review-release.py",
-    "review:syllabus": "python -X utf8 scripts/review-release.py && python -X utf8 scripts/syllabus-audit.py"
+    "review:syllabus": "python -X utf8 scripts/review-release.py && python -X utf8 scripts/syllabus-audit.py",
+    "test:portal-experience": "node --test scripts/portal-experience.test.mjs",
+    "test:admin-workflow": "node --test scripts/admin-workflow.test.mjs",
+    "test:study-plan": "node --test scripts/study-plan.test.mjs",
+    "test:offline-security": "node --test scripts/offline-security.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

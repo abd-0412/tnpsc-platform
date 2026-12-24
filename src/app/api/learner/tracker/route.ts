@@ -68,13 +68,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const {data:profile}=await supabase.from('profiles').select('role,is_active').eq('id',user.id).single();
+    if(profile?.role!=='learner'||!profile.is_active) return NextResponse.json({error:'Active learner account required'},{status:403});
     const body = await request.json();
     const { syllabus_node_id, status, notes } = body;
 
-    if (!syllabus_node_id || !status) {
+    if (typeof syllabus_node_id !== 'string' || !syllabus_node_id.trim() || !['not_started','in_progress','completed'].includes(status) || (notes !== undefined && notes !== null && (typeof notes !== 'string' || notes.length > 5000))) {
       return NextResponse.json({ error: 'syllabus_node_id and status are required' }, { status: 400 });
     }
 
+    const {data:node,error:nodeError}=await supabase.from('syllabus_nodes').select('id').eq('id',syllabus_node_id).eq('is_active',true).maybeSingle();
+    if(nodeError) throw nodeError;
+    if(!node) return NextResponse.json({error:'Syllabus node not found'},{status:404});
     const { data: updated, error } = await supabase
       .from('learner_syllabus_progress')
       .upsert(
@@ -82,7 +87,7 @@ export async function POST(request: NextRequest) {
           user_id: user.id,
           syllabus_node_id,
           status,
-          notes: notes || null,
+          ...(notes === undefined ? {} : {notes: notes || null}),
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,syllabus_node_id' }

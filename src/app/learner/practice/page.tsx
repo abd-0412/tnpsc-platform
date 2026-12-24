@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo, Suspense } from'react';
 import { useSearchParams, useRouter } from'next/navigation';
 import Link from'next/link';
+import { normalizeOptionId, isMatchingOption } from '@/lib/option-utils';
 import { useLanguage } from'@/context/LanguageContext';
 import {
   Sparkles,
@@ -33,6 +34,7 @@ interface QuestionItem {
   previous_year?: {
   is_pyq?: boolean;
   is_previous_year?: boolean;
+  pyq_verification_status?: string;
   exam_name?: string;
   year?: string | number;
   };
@@ -52,6 +54,7 @@ interface QuestionItem {
   };
   answer: {
   correct_option_id: string;
+  correct_key?: string;
   };
   syllabus?: {
   subject_id?: string;
@@ -106,15 +109,15 @@ function getOptionsArray(q: QuestionItem, lang:'ta'|'en'): QuestionOption[] {
   if (!opts) return [];
 
   if (Array.isArray(opts)) {
-  return opts.map((o: any) => ({
-  id: String(o.id ||''),
+  return opts.map((o: any, i: number) => ({
+  id: normalizeOptionId(o.id, i),
   text: String(o.text || o.content ||''),
   }));
   }
 
   if (typeof opts ==='object') {
   return Object.entries(opts).map(([key, val]) => ({
-  id: key,
+  id: normalizeOptionId(key),
   text: typeof val ==='string'? val : String((val as any)?.text ||''),
   }));
   }
@@ -134,7 +137,7 @@ function PracticeSession() {
   const { lang, setLang, t } = useLanguage();
 
   const nodeIdParam = searchParams.get('nodeId') ||'';
-  const examIdParam = searchParams.get('examId') ||'';
+  const examIdParam = searchParams.get('examId') || searchParams.get('exam') || '';
   const provisionalParam = searchParams.get('provisional') ==='true';
   const nodeTitleParam = searchParams.get('title') ||'';
   const initialSmartMode = searchParams.get('smartMode');
@@ -147,7 +150,10 @@ function PracticeSession() {
   const [smartMode, setSmartMode] = useState<'all'|'unseen'|'wrong'>(
   initialSmartMode ==='unseen'|| initialSmartMode ==='wrong'? initialSmartMode :'all'
   );
-  const [limitChoice, setLimitChoice] = useState<string>(nodeIdParam ?'all':'50');
+  const [limitChoice, setLimitChoice] = useState<string>(() => {
+    const requested = searchParams.get('limit');
+    return requested && ['10', '25', '50', '84', '100', 'all'].includes(requested) ? requested : nodeIdParam ? 'all' : '50';
+  });
 
   // Session States
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
@@ -164,14 +170,23 @@ function PracticeSession() {
   const [wrongCount, setWrongCount] = useState(0);
   const [answeredMap, setAnsweredMap] = useState<Record<string, { selected: string; isCorrect: boolean }>>({});
   const [sessionCompleted, setSessionCompleted] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [palettePage, setPalettePage] = useState(0);
+  const answeredIds = useRef(new Set<string>());
+
 
   const [practiceError, setPracticeError] = useState('');
   const pendingHistory = useRef(new Set<Promise<void>>());
   const latestRequest = useRef(0);
+  const practiceRequest = useRef<AbortController | null>(null);
 
   // Fetch practice questions from dedicated API
   const loadQuestions = useCallback(async () => {
   const requestId = ++latestRequest.current;
+  practiceRequest.current?.abort();
+  const controller = new AbortController();
+  practiceRequest.current = controller;
   setPracticeError('');
   setLoading(true);
   setSessionCompleted(false);
@@ -181,6 +196,8 @@ function PracticeSession() {
   setCorrectCount(0);
   setWrongCount(0);
   setAnsweredMap({});
+  answeredIds.current.clear();
+  setPalettePage(0);
 
   try {
   const params = new URLSearchParams();
@@ -195,7 +212,8 @@ function PracticeSession() {
   params.set('limit', limitChoice);
 
   await Promise.all(pendingHistory.current);
-  const res = await fetch(`/api/learner/practice?${params.toString()}`);
+  if (controller.signal.aborted) return;
+  const res = await fetch(`/api/learner/practice?${params.toString()}`, {signal: controller.signal});
   const data = await res.json();
 
   if (requestId !== latestRequest.current) return;
@@ -221,6 +239,7 @@ function PracticeSession() {
 
   useEffect(() => {
   loadQuestions();
+  return () => { practiceRequest.current?.abort(); latestRequest.current++; };
   }, [loadQuestions]);
 
   const currentQ = questions[currentIndex];
@@ -233,7 +252,8 @@ function PracticeSession() {
 
   // Handle option selection
   const handleSelectOption = (optId: string) => {
-  if (isAnswerRevealed || !currentQ) return;
+  if (isAnswerRevealed || !currentQ || loading || sessionCompleted || answeredIds.current.has(currentQ.id)) return;
+  answeredIds.current.add(currentQ.id);
 
   const pending = fetch('/api/learner/practice', {
     method: 'POST', keepalive: true,
@@ -247,7 +267,7 @@ function PracticeSession() {
   setSelectedOption(optId);
   setIsAnswerRevealed(true);
 
-  const isCorrect = currentQ.answer?.correct_option_id === optId;
+  const isCorrect = isMatchingOption(currentQ.answer?.correct_option_id || currentQ.answer?.correct_key, optId);
   if (isCorrect) {
   setCorrectCount((c) => c + 1);
   } else {
@@ -260,43 +280,21 @@ function PracticeSession() {
   }));
   };
 
-  // Navigate to Next Question
-  const handleNext = () => {
-  if (currentIndex < questions.length - 1) {
-  const nextIdx = currentIndex + 1;
-  setCurrentIndex(nextIdx);
-
-  const nextQ = questions[nextIdx];
-  const prevAnswer = answeredMap[nextQ.id];
-  if (prevAnswer) {
-  setSelectedOption(prevAnswer.selected);
-  setIsAnswerRevealed(true);
-  } else {
-  setSelectedOption(null);
-  setIsAnswerRevealed(false);
-  }
-  } else {
-  setSessionCompleted(true);
-  }
+  const jumpTo = (index: number) => {
+    if (index < 0 || index >= questions.length) return;
+    setCurrentIndex(index);
+    const answer = answeredMap[questions[index].id];
+    setSelectedOption(answer?.selected ?? null);
+    setIsAnswerRevealed(!!answer);
+    setPaletteOpen(false);
   };
-
-  // Navigate to Previous Question
-  const handlePrev = () => {
-  if (currentIndex > 0) {
-  const prevIdx = currentIndex - 1;
-  setCurrentIndex(prevIdx);
-
-  const prevQ = questions[prevIdx];
-  const prevAnswer = answeredMap[prevQ.id];
-  if (prevAnswer) {
-  setSelectedOption(prevAnswer.selected);
-  setIsAnswerRevealed(true);
-  } else {
-  setSelectedOption(null);
-  setIsAnswerRevealed(false);
-  }
-  }
+  const finish = () => {
+    const skipped = questions.length - answeredIds.current.size;
+    if (skipped > 0 && !window.confirm('Finish with ' + skipped + ' unanswered questions?')) return;
+    setSessionCompleted(true);
   };
+  const handleNext = () => currentIndex < questions.length - 1 ? jumpTo(currentIndex + 1) : finish();
+  const handlePrev = () => jumpTo(currentIndex - 1);
 
   // Toggle Mistake Vault Bookmark
   const handleToggleVault = async (questionId: string) => {
@@ -307,9 +305,10 @@ function PracticeSession() {
   try {
   if (isCurrentlySaved) {
   // Remove from vault
-  const res = await fetch(`/api/learner/mistakes?question_id=${questionId}`, {
+  const res = await fetch(`/api/learner/mistakes?question_id=${encodeURIComponent(questionId)}`, {
   method:'DELETE',
   });
+  if (!res.ok) throw new Error('Bookmark update failed');
   if (res.ok) {
   setVaultMap((prev) => ({ ...prev, [questionId]: false }));
   }
@@ -320,12 +319,13 @@ function PracticeSession() {
   headers: {'Content-Type':'application/json'},
   body: JSON.stringify({ question_id: questionId }),
   });
+  if (!res.ok) throw new Error('Bookmark update failed');
   if (res.ok) {
   setVaultMap((prev) => ({ ...prev, [questionId]: true }));
   }
   }
   } catch (err) {
-  console.error('Error toggling mistake vault:', err);
+  setPracticeError('Mistake Vault could not be updated. Please retry.');
   } finally {
   setVaultLoading(false);
   }
@@ -335,11 +335,11 @@ function PracticeSession() {
   useEffect(() => {
   const handleKeyDown = (e: KeyboardEvent) => {
   // Don't trigger if user is typing in an input
-  if (['INPUT','TEXTAREA','SELECT'].includes((e.target as HTMLElement)?.tagName)) {
+  if (loading || sessionCompleted || paletteOpen || e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.closest('input,textarea,select,button,[contenteditable=true]')) {
   return;
   }
 
-  if (e.key ==='ArrowRight'|| e.key ==='') {
+  if (e.key ==='ArrowRight') {
   e.preventDefault();
   if (isAnswerRevealed) handleNext();
   } else if (e.key ==='ArrowLeft') {
@@ -357,7 +357,7 @@ function PracticeSession() {
 
   window.addEventListener('keydown', handleKeyDown);
   return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, isAnswerRevealed, options, questions.length]);
+  }, [currentIndex, isAnswerRevealed, options, questions.length, answeredMap, loading, sessionCompleted, paletteOpen]);
 
   const totalAttempted = correctCount + wrongCount;
   const accuracyRate = totalAttempted > 0 ? Math.round((correctCount / totalAttempted) * 100) : 0;
@@ -381,9 +381,13 @@ function PracticeSession() {
     (limitChoice !== 'all' ? 1 : 0);
 
   return (
-  <div className="max-w-4xl mx-auto space-y-3 sm:space-y-5 pb-20 md:pb-6">
+  <div className="max-w-4xl mx-auto space-y-4 sm:space-y-5 pb-20 lg:pb-6">
+  <div className="flex items-center justify-between gap-2 flex-wrap">
+    <span className="text-xs text-slate-400">{totalAttempted}/{questions.length} answered</span>
+    <button aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)} className="ui-panel !p-2 text-xs font-semibold">{focusMode ? 'Exit focus' : 'Focus mode'}</button>
+  </div>
   {/* Top Header & Collapsible Filter Bar */}
-  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-5 space-y-2.5 sm:space-y-4 shadow-xl">
+  <div className={focusMode ? 'hidden' : 'ui-panel space-y-3 sm:space-y-4'}>
   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80">
   <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 flex-1">
   <Link
@@ -417,6 +421,7 @@ function PracticeSession() {
   {/* Mobile Filter Drawer Toggle */}
   <button
   type="button"
+  aria-expanded={filtersOpen}
   onClick={() => setFiltersOpen(!filtersOpen)}
   className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer active:scale-95 ${
   filtersOpen || activeFilterCount > 0
@@ -558,6 +563,7 @@ function PracticeSession() {
   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-semibold"
   >
   <option value="all">{t('முழுவதும் (அனைத்து வினாக்களும்)','All Questions (Full)')}</option>
+  <option value="10">{t('10 வினாக்கள்', '10 Questions')}</option>
   <option value="25">{t('25 வினாக்கள் (Quick 25)','25 Questions')}</option>
   <option value="50">{t('50 வினாக்கள் (Standard 50)','50 Questions')}</option>
   <option value="84">{t('84 வினாக்கள் (முழு அலகு / Iyal)','84 Questions')}</option>
@@ -631,6 +637,7 @@ function PracticeSession() {
   </p>
   </div>
 
+  <p className="text-sm text-slate-400">{totalAttempted} answered / {questions.length} total | {questions.length-totalAttempted} skipped</p>
   {/* Scorecard Grid */}
   <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
   <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
@@ -676,15 +683,29 @@ function PracticeSession() {
   ) : (
   /* Interactive Question Card */
   <div className="space-y-4">
+  <div className="ui-panel !p-3 flex flex-wrap items-center justify-between gap-2">
+    <button aria-expanded={paletteOpen} onClick={() => {setPaletteOpen(!paletteOpen); setPalettePage(Math.floor(currentIndex/60));}} className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold">Questions ({totalAttempted}/{questions.length})</button>
+    <button onClick={finish} className="rounded-lg bg-indigo-600 text-white px-3 py-2 text-xs font-bold">Finish session</button>
+    {paletteOpen && <div className="w-full space-y-2">
+      <div className="flex flex-wrap gap-2 text-xs text-slate-400"><span className="text-emerald-400">Correct</span><span className="text-rose-400">Incorrect</span><span>Unanswered</span></div>
+      <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5">
+        {questions.slice(palettePage*60, palettePage*60+60).map((q, i) => {
+          const idx = palettePage*60+i; const result = answeredMap[q.id];
+          return <button key={q.id} aria-current={idx===currentIndex?'step':undefined} aria-label={'Question '+(idx+1)+(result ? result.isCorrect?' correct':' incorrect':' unanswered')} onClick={()=>jumpTo(idx)} className={'min-h-9 rounded-lg border text-xs font-semibold '+(idx===currentIndex?'ring-2 ring-indigo-400 ':'')+(result?result.isCorrect?'bg-emerald-500/20 text-emerald-400 border-emerald-500/50':'bg-rose-500/20 text-rose-400 border-rose-500/50':'border-slate-700')}>{idx+1}</button>;
+        })}
+      </div>
+      {questions.length>60 && <div className="flex items-center justify-between text-xs"><button disabled={!palettePage} onClick={()=>setPalettePage(p=>p-1)} className="p-2 disabled:opacity-40">Previous page</button><span>{palettePage+1}/{Math.ceil(questions.length/60)}</span><button disabled={(palettePage+1)*60>=questions.length} onClick={()=>setPalettePage(p=>p+1)} className="p-2 disabled:opacity-40">Next page</button></div>}
+    </div>}
+  </div>
   {/* Progress Indicator */}
-  <div className="w-full bg-slate-850 h-2 rounded-full overflow-hidden border border-slate-800">
+  <div role="progressbar" aria-label="Question position" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={currentIndex + 1} className="w-full h-2 rounded-full overflow-hidden" style={{background: "var(--ui-raised)"}}>
   <div
   className="bg-indigo-500 h-full transition-all duration-300"
   style={{ width:`${((currentIndex + 1) / questions.length) * 100}%`}}
   />
   </div>
 
-  <div className="p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-4 sm:space-y-6">
+  <div className="ui-panel space-y-5 sm:space-y-6">
   {/* Question Counter & Vault Action */}
   <div className="flex items-center justify-between gap-2 text-xs pb-2.5 sm:pb-3 border-b border-slate-800">
   <div className="flex items-center space-x-2 min-w-0">
@@ -694,11 +715,11 @@ function PracticeSession() {
   <span className="font-mono text-[10px] text-amber-400 font-semibold hidden sm:inline">
   {currentQ.id}
   </span>
-  {(currentQ.previous_year?.is_pyq || currentQ.previous_year?.is_previous_year || currentQ.id.includes('pyq')) && (
+  {(currentQ.previous_year?.is_pyq || currentQ.previous_year?.is_previous_year) && (
   <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 text-amber-300 font-bold text-[10px] shadow-sm truncate">
   <Sparkles className="w-2.5 h-2.5 text-amber-400 fill-amber-400 shrink-0"/>
   <span className="truncate">
-  {currentQ.previous_year?.year ? `PYQ ${currentQ.previous_year.year}` : 'TNPSC PYQ'}
+  {currentQ.previous_year?.pyq_verification_status === 'verified' ? (currentQ.previous_year.year ? `PYQ ${currentQ.previous_year.year}` : 'Verified PYQ') : t('சரிபார்க்கப்படாத முந்தைய ஆண்டு வினா', 'Unverified PYQ claim')}
   </span>
   </span>
   )}
@@ -726,7 +747,7 @@ function PracticeSession() {
 
   {/* Question Text */}
   <div className="space-y-2">
-  <p className={`text-sm sm:text-base md:text-lg font-bold text-white leading-relaxed break-words whitespace-pre-line ${isTamilSubject(currentQ) || lang ==='ta'?'font-tamil':''}`}>
+  <p className={`ui-reading font-semibold ${isTamilSubject(currentQ) || lang ==='ta'?'font-tamil':''}`}>
   {getQuestionContent(currentQ, lang)}
   </p>
   </div>
@@ -735,7 +756,7 @@ function PracticeSession() {
   <div className="space-y-2.5 sm:space-y-3 pt-1">
   {options.map((opt) => {
   const isSelected = selectedOption === opt.id;
-  const isCorrectOption = currentQ.answer?.correct_option_id === opt.id;
+  const isCorrectOption = isMatchingOption(currentQ.answer?.correct_option_id || currentQ.answer?.correct_key, opt.id);
 
   let optionStyle =
 'bg-slate-850 hover:bg-slate-800 border-slate-800 text-slate-200 hover:border-slate-700 active:scale-[0.99]';
@@ -753,9 +774,11 @@ function PracticeSession() {
   return (
   <button
   key={opt.id}
+  type="button"
+  aria-pressed={isSelected}
   disabled={isAnswerRevealed}
   onClick={() => handleSelectOption(opt.id)}
-  className={`w-full p-3.5 sm:p-4 rounded-2xl border text-left text-xs sm:text-sm transition-all flex items-center justify-between cursor-pointer gap-3 ${optionStyle}`}
+  className={`ui-question-option ui-option-text w-full p-3.5 sm:p-4 rounded-xl border text-left transition-colors flex items-center justify-between cursor-pointer gap-3 ${optionStyle}`}
   >
   <div className="flex items-center space-x-3.5 min-w-0 flex-1">
   <span className={`w-8 h-8 rounded-xl border flex items-center justify-center font-black text-xs shrink-0 font-mono transition-colors shadow-sm ${
@@ -791,7 +814,7 @@ function PracticeSession() {
 
   {/* Instant Solution & Textbook Citation Callout */}
   {isAnswerRevealed && (
-  <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3 animate-in fade-in-50 duration-200">
+  <div className="ui-inset p-4 sm:p-5 space-y-3">
   <div className="flex items-center justify-between gap-2">
   <span className="text-xs font-bold text-amber-400 flex items-center space-x-1.5 min-w-0 truncate">
   <BookOpen className="w-4 h-4 shrink-0"/>
@@ -802,7 +825,7 @@ function PracticeSession() {
   </span>
   </div>
 
-  <p className={`text-xs text-slate-300 leading-relaxed whitespace-pre-line break-words ${isTamilSubject(currentQ) || lang ==='ta'?'font-tamil':''}`}>
+  <p className={`ui-explanation text-slate-300 whitespace-pre-line ${isTamilSubject(currentQ) || lang ==='ta'?'font-tamil':''}`}>
   {getExplanation(currentQ, lang)}
   </p>
 
@@ -852,7 +875,7 @@ function PracticeSession() {
   </div>
 
   {/* Mobile Sticky Thumb-Zone Action Bar (Fixed above Mobile Bottom Nav) */}
-  <div className="md:hidden fixed bottom-[58px] left-0 right-0 z-30 px-3 py-2 bg-slate-950/95 backdrop-blur-md border-t border-slate-800/90 flex items-center gap-2">
+  <div className="md:hidden fixed ui-practice-actions left-0 right-0 z-30 px-3 py-2 bg-slate-950/95 backdrop-blur-md border-t border-slate-800/90 flex items-center gap-2">
   <button
   disabled={currentIndex === 0}
   onClick={handlePrev}

@@ -1,3 +1,4 @@
+import { applyQuestionBankFilters } from '@/lib/admin-workflow';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { QuestionSchema } from '@/lib/schemas/question';
@@ -51,89 +52,7 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
-    // Apply tab constraint
-    if (tab === 'archived') {
-      query = query.eq('is_archived', true).is('deleted_at', null);
-    } else if (tab === 'deleted') {
-      query = query.not('deleted_at', 'is', null);
-    } else if (tab === 'rejected') {
-      query = query.eq('workflow->>status', 'rejected').is('deleted_at', null);
-    } else {
-      // Default: active questions (eligible non-archived, non-deleted, non-rejected questions)
-      query = query.eq('is_archived', false).is('deleted_at', null).neq('workflow->>status', 'rejected');
-    }
-
-    // Filters
-    if (difficulty) {
-      query = query.eq('difficulty', difficulty);
-    }
-    if (kind) {
-      query = query.eq('kind', kind);
-    }
-    if (status && status !== 'all') {
-      if (status === 'under_revision' || status === 'under_review') {
-        query = query.or('workflow->>status.eq.under_revision,workflow->>status.eq.under_review');
-      } else {
-        query = query.eq('workflow->>status', status);
-      }
-    }
-    if (exam) {
-      if (exam === 'all_groups') {
-        query = query.or('syllabus->>exam_scope.eq.all_groups');
-      } else {
-        query = query.or(`syllabus->>exam_scope.eq.all_groups,exam_mappings.cs.[{"exam_id":"${exam}"}]`);
-      }
-    }
-    if (subject) {
-      const normalizedSubject = subject === 'sub-tamil' ? 'general_tamil' : subject;
-      query = query.eq('syllabus->>subject_id', normalizedSubject);
-    }
-    if (classStd) {
-      const cleanStd = classStd.replace(/\D/g, '');
-      if (cleanStd) {
-        query = query.eq('syllabus->>class', cleanStd);
-      } else {
-        query = query.eq('syllabus->>class_id', classStd);
-      }
-    }
-    if (term) {
-      if (term === 'all') {
-        query = query.or('syllabus->>term_scope.eq.all');
-      } else {
-        query = query.or(`syllabus->>term_id.eq.${term},syllabus->>term_scope.eq.all`);
-      }
-    }
-    if (unit) {
-      if (unit === 'all') {
-        query = query.or('syllabus->>unit_scope.eq.all');
-      } else {
-        query = query.or(`syllabus->>unit_id.eq.${unit},syllabus->>unit_scope.eq.all`);
-      }
-    }
-    if (lesson) {
-      if (lesson === 'all') {
-        query = query.or('syllabus->>lesson_scope.eq.all');
-      } else {
-        // Support exact lesson_id match (plus slug variations like std-7-t1-i1-l1 -> ta-l1, lesson-01)
-        const numMatch = lesson.match(/-l(\d+)$/i);
-        if (numMatch && unit) {
-          const num = numMatch[1];
-          const padNum = num.padStart(2, '0');
-          query = query.or(
-            `syllabus->>lesson_id.eq.${lesson},and(syllabus->>unit_id.eq.${unit},syllabus->>lesson_id.ilike.%lesson-${padNum}%),and(syllabus->>unit_id.eq.${unit},syllabus->>lesson_id.ilike.%ta-l${num}-%),and(syllabus->>unit_id.eq.${unit},syllabus->>lesson_id.ilike.%-u%-l${num})`
-          );
-        } else {
-          query = query.eq('syllabus->>lesson_id', lesson);
-        }
-      }
-    }
-
-    // Text search in Tamil, English, and Question ID
-    if (search) {
-      query = query.or(
-        `texts->ta->>question.ilike.%${search}%,texts->en->>question.ilike.%${search}%,id.ilike.%${search}%`
-      );
-    }
+    query = applyQuestionBankFilters(query, {tab,q:search,exam,subject,class:classStd,term,unit,lesson,difficulty,kind,status});
 
     const { data: questions, count, error } = await query;
 

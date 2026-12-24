@@ -16,36 +16,9 @@ import { usePWA } from'@/components/pwa/PWAProvider';
 import { useLanguage } from'@/context/LanguageContext';
 
 export default function OfflineSyncBanner() {
-  const { isOnline, canInstall, installPWA, pendingSyncCount, triggerManualSync } = usePWA();
+  const { isOnline, canInstall, installPWA, pendingSyncCount } = usePWA();
   const { lang, t } = useLanguage();
-  const [syncing, setSyncing] = useState(false);
   const [dismissedInstall, setDismissedInstall] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
-
-  const handleSync = async () => {
-  setSyncing(true);
-  setSyncMessage(null);
-  try {
-  const res = await triggerManualSync();
-  if (res.syncedCount > 0) {
-  setSyncMessage(
-  lang ==='ta'
-  ?`${res.syncedCount} ஆஃப்லைன் தேர்வுகள் வெற்றிகரமாக பதிவேற்றப்பட்டன!`
-  :`Successfully synced ${res.syncedCount} offline tests to server!`
-  );
-  } else {
-  setSyncMessage(
-  lang ==='ta'?'அனைத்து தேர்வுகளும் ஏற்கனவே ஒத்திசைக்கப்பட்டுள்ளன.':'All tests are already up to date.'
-  );
-  }
-  } catch {
-  setSyncMessage(lang ==='ta'?'ஒத்திசைவு தோல்வியடைந்தது.':'Sync failed. Will retry automatically.');
-  } finally {
-  setSyncing(false);
-  setTimeout(() => setSyncMessage(null), 5000);
-  }
-  };
-
   return (
   <div className="space-y-2 print:hidden">
   {/* Offline Alert Bar */}
@@ -56,7 +29,7 @@ export default function OfflineSyncBanner() {
   <span className="font-tamil">
   {t(
 'நீங்கள் தற்போது ஆஃப்லைனில் உள்ளீர்கள். உங்கள் தேர்வுகள் சாதனத்தில் பாதுகாப்பாக சேமிக்கப்படும்!',
-'You are currently offline. Your test attempts will be saved locally on your device!'
+'You are offline. Keep your current test open; reconnect before submitting.'
   )}
   </span>
   </div>
@@ -67,39 +40,6 @@ export default function OfflineSyncBanner() {
   >
   {t('ஆஃப்லைன் மையம்','Offline Centre')}
   </Link>
-  </div>
-  )}
-
-  {/* Pending Sync Notification (When back online and attempts waiting) */}
-  {isOnline && pendingSyncCount > 0 && (
-  <div className="bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-lg animate-fadeIn">
-  <div className="flex items-center space-x-2.5">
-  <RefreshCw className={`w-4 h-4 text-indigo-400 shrink-0 ${syncing ?'animate-spin':''}`} />
-  <span className="font-tamil">
-  {lang ==='ta'
-  ?`இணையம் திரும்பியது! ${pendingSyncCount} ஆஃப்லைன் தேர்வுகள் சேமிக்கப்பட்டுள்ளன.`
-  :`Back online! ${pendingSyncCount} offline test attempt(s) waiting to sync.`}
-  </span>
-  </div>
-
-  <button
-  onClick={handleSync}
-  disabled={syncing}
-  className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition text-[11px] shrink-0 cursor-pointer disabled:opacity-50 font-mono flex items-center gap-1.5"
-  >
-  <RefreshCw className={`w-3 h-3 ${syncing ?'animate-spin':''}`} />
-  <span>{syncing ?'Syncing...': t('இப்போது ஒத்திசை','Sync Now')}</span>
-  </button>
-  </div>
-  )}
-
-  {/* Sync Success / Result Toast */}
-  {syncMessage && (
-  <div className="bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 px-4 py-2 rounded-2xl text-xs flex items-center justify-between shadow-lg font-tamil animate-fadeIn">
-  <span>{syncMessage}</span>
-  <button onClick={() => setSyncMessage(null)} className="text-emerald-400 hover:text-white">
-  <X className="w-3.5 h-3.5"/>
-  </button>
   </div>
   )}
 
@@ -120,7 +60,7 @@ export default function OfflineSyncBanner() {
   <p className="text-[11px] text-slate-400 font-tamil mt-0.5">
   {t(
 'இணையம் இல்லாமலும் அதிவேகமாக இயங்க, ஆஃப்லைனில் மாதிரித் தேர்வுகளை எழுத உடனடியாக இன்ஸ்டால் செய்யுங்கள்.',
-'Fast offline exam-taking, instant 3D flashcards, and home screen launch with zero app store download.'
+'Open TNPSC Prep from your home screen without an app store download.'
   )}
   </p>
   </div>

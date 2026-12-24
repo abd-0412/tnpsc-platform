@@ -66,6 +66,7 @@ interface ResultItem {
   };
   answer: {
   correct_option_id: string;
+  correct_key?: string;
   };
   source?: {
   book?: string;
@@ -93,7 +94,9 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   const [attempt, setAttempt] = useState<AttemptResult | null>(null);
   const [items, setItems] = useState<ResultItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState<'all'|'correct'|'wrong'|'unanswered'>('all');
+  const [activeFilter, setActiveFilter] = useState<'all'|'correct'|'wrong'|'unanswered'|'unknown'|'blank'>('all');
+  const [resultError, setResultError] = useState('');
+  const [search, setSearch] = useState('');
   const [viewTab, setViewTab] = useState<'solutions'|'time_analytics'>('solutions');
 
   const timeReport = useMemo(() => {
@@ -138,13 +141,15 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   const res = await fetch(`/api/learner/tests/${attemptId}`);
   const data = await res.json();
   if (res.ok) {
+  if (data.attempt.status === 'in_progress') { router.replace('/learner/tests/' + attemptId); return; }
+  if (data.attempt.status !== 'completed') throw new Error('No completed result available');
   setAttempt(data.attempt);
   setItems(data.items || []);
   } else {
-  alert(data.error ||'Failed to load result');
+  setResultError(data.error || 'Failed to load result');
   }
   } catch (err) {
-  console.error(err);
+  setResultError(err instanceof Error ? err.message : 'Failed to load result');
   } finally {
   setLoading(false);
   }
@@ -152,6 +157,7 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   fetchResult();
   }, [attemptId]);
 
+  if (!loading && resultError) return <div className="ui-panel space-y-4" role="alert"><h2 className="font-bold">Result unavailable</h2><p>{resultError}</p><button className="rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>window.location.reload()}>Retry</button><Link className="ml-3 underline" href="/learner/tests">Back to tests</Link></div>;
   if (loading || !attempt) {
   return (
   <div className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-slate-950 flex flex-col items-center justify-center p-6 text-center select-none z-50">
@@ -178,9 +184,15 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   }
 
   const filteredItems = items.filter((item) => {
+  const query = search.trim().toLowerCase();
+  const snap = item.question_snapshot;
+  if (query && ![item.question_id, String(item.question_order), snap.texts?.ta?.question, snap.texts?.en?.question].some(value => String(value || '').toLowerCase().includes(query))) return false;
+  const choice = normalizeOptionId(item.selected_answer?.option_id);
+  if (activeFilter === 'unknown') return choice === 'E';
+  if (activeFilter === 'blank') return !item.is_answered || !choice;
   if (activeFilter ==='correct') return item.is_correct === true;
   if (activeFilter ==='wrong') return item.is_correct === false;
-  if (activeFilter ==='unanswered') return !item.is_answered;
+  if (activeFilter ==='unanswered') return item.is_correct == null;
   return true;
   });
 
@@ -293,13 +305,14 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   <span className="text-slate-500 text-2xl font-normal mx-1">/</span>
   <span>{attempt.total_questions}</span>
   </p>
-  <div className="flex items-center justify-center gap-1.5 mt-2 text-[10px] font-mono font-semibold">
+  <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2 text-[10px] font-mono font-semibold">
   <span className="text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">
   {attempt.wrong_count} {t('தவறு','Wrong')}
   </span>
   <span className="text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">
-  {attempt.unanswered_count} {t('விடுபட்டவை','Blank')}
+  {items.filter(i => !i.is_answered || !i.selected_answer?.option_id).length} {t('விடுபட்டவை','Blank')}
   </span>
+  <span className="text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">{items.filter(i => normalizeOptionId(i.selected_answer?.option_id) === 'E').length} Option E</span>
   </div>
   </div>
 
@@ -340,15 +353,7 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   </div>
   <div className="space-y-0.5">
   <div className="text-xs sm:text-sm font-bold font-tamil">
-  {tamilEligibility.isQualified
-  ? t(
-'தமிழ் தகுதித் தேர்வு (40% Gate): தேர்ச்சி! (GS மதிப்பெண் கணக்கில் எடுக்கப்படும்)',
-'Tamil Eligibility Gate (40%): QUALIFIED (GS Paper Evaluated)'
-  )
-  : t(
-'தமிழ் தகுதித் தேர்வு (40% Gate): தேர்ச்சி பெறவில்லை (GS தாள் திருத்தப்படாது)',
-'Tamil Eligibility Gate (40%): NOT QUALIFIED (In TNPSC Group 4, GS paper is only evaluated if Tamil >= 40%)'
-  )}
+  Tamil practice accuracy: {tamilEligibility.percent}% (not an exam eligibility decision)
   </div>
   <p className="text-[11px] opacity-80 font-mono">
   Tamil: {tamilEligibility.correct}/{tamilEligibility.total} Qs • {tamilEligibility.marks}/{tamilEligibility.maxMarks} marks ({tamilEligibility.percent}%)
@@ -414,7 +419,9 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   { id:'all', label: lang ==='en'?`All (${items.length})`:`அனைத்தும் (${items.length})`},
   { id:'correct', label: lang ==='en'?`Correct (${attempt.correct_count})`:`சரியானவை (${attempt.correct_count})`},
   { id:'wrong', label: lang ==='en'?`Incorrect (${attempt.wrong_count})`:`தவறானவை (${attempt.wrong_count})`},
-  { id:'unanswered', label: lang ==='en'?`Skipped (${attempt.unanswered_count})`:`விடை தெரியவில்லை (${attempt.unanswered_count})`},
+  { id:'unknown', label: 'Option E (' + items.filter(it => normalizeOptionId(it.selected_answer?.option_id)==='E').length + ')' },
+  { id:'blank', label: 'Blank (' + items.filter(it => !it.is_answered || !it.selected_answer?.option_id).length + ')' },
+  { id:'unanswered', label: lang ==='en'?`Unanswered (${attempt.unanswered_count})`:`விடை தெரியவில்லை (${attempt.unanswered_count})`},
   ].map((f) => (
   <button
   key={f.id}
@@ -431,14 +438,18 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   </div>
   </div>
 
+  <label className="block text-xs font-semibold text-slate-400">Search solutions
+    <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Question number, ID, or text" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-100"/>
+  </label>
+  {filteredItems.length === 0 && <div className="ui-panel text-sm text-slate-400">No questions match this filter.</div>}
   {/* Question by Question Detailed Solutions */}
   <div className="space-y-5">
   {filteredItems.map((item) => {
   const snapshot = item.question_snapshot;
-  const correctOptId = snapshot.answer?.correct_option_id;
+  const correctOptId = snapshot.answer?.correct_option_id || snapshot.answer?.correct_key;
   const userOptId = item.selected_answer?.option_id;
   const isCorrect = item.is_correct === true;
-  const isSkipped = !item.is_answered;
+  const isSkipped = item.is_correct == null;
 
   const isTamil = (snapshot.source?.book ||'').includes('தமிழ்') || (snapshot.tags || []).includes('general_tamil');
 
@@ -447,11 +458,12 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   ? snapshot.texts?.ta?.question
   : snapshot.texts?.en?.question || snapshot.texts?.ta?.question;
 
-  const options =
+  const rawOptions =
   isTamil || lang ==='ta'
   ? snapshot.texts?.ta?.options
   : snapshot.texts?.en?.options || snapshot.texts?.ta?.options;
 
+  const options = Array.isArray(rawOptions) ? rawOptions : Object.entries(rawOptions || {}).map(([id, val]: [string, any]) => ({ id, text: typeof val === 'string' ? val : val?.text || '' }));
   const explanation =
   isTamil || lang ==='ta'
   ? snapshot.texts?.ta?.explanation
@@ -489,7 +501,7 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   {isSkipped && (
   <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 bg-slate-800 px-2.5 py-0.5 rounded-full">
   <HelpCircle className="w-3.5 h-3.5"/>
-  {t('விடை தெரியவில்லை / விடுபட்டது (0 மதிப்பெண்)','Answer Not Known / Skipped (0m)')}
+  {normalizeOptionId(userOptId)==='E' ? 'Option E - answer not known (0m)' : 'Blank (0m)'}
   </span>
   )}
   </div>
@@ -570,6 +582,7 @@ export default function TestResultPage({ params }: { params: Promise<{ id: strin
   </div>
 
   {/* Explanation Box */}
+  {!explanation && <p className="text-xs text-slate-400">No explanation available.</p>}
   {explanation && (
   <div className="mt-3 p-4 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-300 space-y-1">
   <strong className="text-amber-400 block font-semibold">

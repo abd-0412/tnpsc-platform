@@ -24,10 +24,9 @@ const STORAGE_KEY = 'tnpsc_preferred_lang';
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>('ta');
-  const [mounted, setMounted] = useState(false);
+
 
   useEffect(() => {
-    setMounted(true);
     // 1. Check localStorage first
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
@@ -56,6 +55,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
     loadUserPref();
   }, []);
+
+  useEffect(() => { document.documentElement.lang = lang; return () => { document.documentElement.lang = "ta"; }; }, [lang]);
 
   const setLang = useCallback((newLang: Language) => {
     setLangState(newLang);

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { PWAProvider } from '@/components/pwa/PWAProvider';
 import OfflineSyncBanner from '@/components/learner/OfflineSyncBanner';
+import ThemeControl from '@/components/ui/ThemeControl';
 
 interface NavSubTab {
   href: string;
@@ -40,7 +41,11 @@ const LEARNER_NAV: NavItem[] = [
     labelEn: 'Home',
     labelTa: 'முகப்பு',
     icon: Home,
-    matchPrefixes: ['/learner/tracker'],
+    matchPrefixes: ['/learner/tracker', '/learner/study-plan'],
+    subTabs: [
+      { href: '/learner/study-plan', labelEn: 'Study plan', labelTa: 'படிப்புத் திட்டம்' },
+      { href: '/learner/tracker', labelEn: 'Goals & streaks', labelTa: 'இலக்குகள்' },
+    ],
   },
   {
     href: '/learner/practice',
@@ -164,17 +169,18 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
 
   if (isImmersiveView) {
     return (
-      <main className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-slate-950 p-0 m-0 z-50">
+      <main data-native-theme={pathname.includes('/print') || pathname.includes('/omr-sheet') ? true : undefined} className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-slate-950 p-0 m-0 z-50">
         {children}
       </main>
     );
   }
 
   return (
-    <div className="h-screen h-[100dvh] w-full overflow-hidden bg-slate-950 text-slate-100 flex flex-col md:flex-row">
+    <div className="ui-shell h-screen h-[100dvh] w-full overflow-hidden flex flex-col lg:flex-row">
+      <a href="#learner-main" className="ui-skip-link">Skip to main content</a>
       {/* Mobile Top Bar (Slim: Brand + Language + Sign Out) */}
-      <header className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/95 backdrop-blur border-b border-slate-800 shrink-0 z-30">
-        <div className="flex items-center space-x-2">
+      <header className="ui-topbar lg:hidden flex items-center justify-between px-4 py-3 border-b shrink-0 z-30">
+        <div className="ui-brand flex items-center space-x-2">
           <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-400">
             <BookOpen className="w-4 h-4" />
           </div>
@@ -182,7 +188,8 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
             {t('TNPSC Prep', 'TNPSC Prep')}
           </span>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-1 shrink-0">
+          <ThemeControl compact lang={lang} />
           <button
             onClick={toggleLang}
             className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 cursor-pointer"
@@ -192,7 +199,7 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
           </button>
           <button
             onClick={handleLogout}
-            title={t('வெளியேறு', 'Sign Out')}
+            aria-label="Sign out" title={t('வெளியேறு', 'Sign Out')}
             className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/10 border border-slate-800 cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
@@ -201,7 +208,7 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Desktop Fixed Sidebar Navigation */}
-      <aside className="hidden md:flex fixed top-0 left-0 bottom-0 h-screen h-[100dvh] w-64 bg-slate-900/95 backdrop-blur border-r border-slate-800 flex-col justify-between z-40">
+      <aside className="ui-sidebar hidden lg:flex fixed top-0 left-0 bottom-0 h-screen h-[100dvh] w-64 border-r flex-col justify-between z-40">
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Brand header */}
           <div className="p-5 border-b border-slate-800/80 flex items-center justify-between shrink-0">
@@ -218,7 +225,7 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
             <button
               onClick={toggleLang}
-              className="hidden md:inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
               title={lang === 'ta' ? 'Switch to English' : 'தமிழுக்கு மாறவும்'}
             >
               <Languages className="w-3.5 h-3.5 text-indigo-400" />
@@ -227,7 +234,7 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
+          <nav aria-label="Learner desktop navigation" className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
             {LEARNER_NAV.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -239,7 +246,8 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                  aria-current={isActive ? "page" : undefined}
+                  className={`flex items-center justify-between px-3 py-3 min-h-11 rounded-xl text-sm font-medium transition-all ${
                     isActive
                       ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
@@ -257,10 +265,11 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Footer with logout */}
-        <div className="p-3 border-t border-slate-800/80 shrink-0">
+        <div className="p-3 border-t border-slate-800/80 shrink-0 space-y-2">
+          <ThemeControl lang={lang} />
           <button
             onClick={handleLogout}
-            className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-medium text-red-400 hover:bg-red-500/10 transition-all cursor-pointer"
+            className="w-full flex items-center space-x-3 px-3 py-3 min-h-11 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition-all cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>{t('வெளியேறு', 'Sign Out')}</span>
@@ -270,8 +279,8 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area - Independently scrollable, padded above mobile bottom nav */}
       <main
-        ref={mainContentRef}
-        className="flex-1 min-w-0 min-h-0 md:ml-64 h-full overflow-y-auto overflow-x-hidden p-3 pb-24 sm:p-5 sm:pb-24 md:p-8 md:pb-8 space-y-4"
+        ref={mainContentRef} id="learner-main" tabIndex={-1}
+        className="portal-learner-main ui-content-scroll flex-1 min-w-0 min-h-0 lg:ml-64 h-full overflow-y-auto overflow-x-hidden p-3 pb-24 sm:p-5 sm:pb-24 lg:p-8 lg:pb-8 space-y-4"
       >
         <OfflineSyncBanner />
         {activeNavGroup?.subTabs && (
@@ -290,7 +299,8 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`px-2 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold text-center truncate transition-all border ${
+                  aria-current={isSubActive ? "page" : undefined}
+                  className={`px-2 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full text-[11px] sm:text-xs font-semibold text-center break-words min-h-11 flex items-center justify-center transition-all border ${
                     isSubActive
                       ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-600/30'
                       : 'bg-slate-900/80 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
@@ -302,11 +312,12 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
             })}
           </div>
         )}
-        {children}
+        {pathname.startsWith('/learner/mistake-vault') || pathname.startsWith('/learner/analytics')
+          ? <div data-native-theme>{children}</div> : children}
       </main>
 
       {/* Mobile Bottom Navigation Bar (5 Tabs) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 flex items-center justify-around">
+      <nav aria-label="Learner navigation" className="ui-bottom-bar portal-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t px-1 py-1.5 flex items-center justify-around">
         {LEARNER_NAV.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -329,7 +340,8 @@ function LearnerLayoutContent({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl min-w-[56px] transition-all ${
+              aria-current={isActive ? "page" : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-xl min-w-0 flex-1 transition-all ${
                 isActive
                   ? 'text-indigo-400 bg-indigo-500/10'
                   : 'text-slate-400 hover:text-slate-200'

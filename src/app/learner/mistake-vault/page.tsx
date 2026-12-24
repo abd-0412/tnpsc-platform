@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from'react';
 import Link from'next/link';
 import { useLanguage } from'@/context/LanguageContext';
 import {
@@ -153,6 +153,8 @@ export default function LearnerMistakeVaultPage() {
   const [mistakes, setMistakes] = useState<MistakeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const requestRef = useRef<AbortController | null>(null);
 
   // Tabs & Filters
   const [activeTab, setActiveTab] = useState<'due'|'all'|'mastered'>('due');
@@ -177,25 +179,29 @@ export default function LearnerMistakeVaultPage() {
   const [expandedExplanations, setExpandedExplanations] = useState<Record<string, boolean>>({});
 
   const fetchMistakes = useCallback(async (isSilent = false) => {
+  requestRef.current?.abort();
+  const controller = new AbortController();
+  requestRef.current = controller;
+  setLoadError('');
   if (isSilent) setRefreshing(true);
   else setLoading(true);
 
   try {
-  const res = await fetch('/api/learner/mistakes');
+  const res = await fetch('/api/learner/mistakes', {signal: controller.signal});
   const data = await res.json();
-  if (res.ok) {
+  if (controller.signal.aborted) return;
+  if (!res.ok) throw new Error(data.error || 'Failed to load mistakes');
   setMistakes(data.mistakes || []);
-  }
   } catch (err) {
-  console.error('Failed to load mistakes:', err);
+  if (!controller.signal.aborted) setLoadError('Mistake Vault could not be loaded. Please retry.');
   } finally {
-  setLoading(false);
-  setRefreshing(false);
+  if (!controller.signal.aborted) {setLoading(false);setRefreshing(false);}
   }
   }, []);
 
   useEffect(() => {
   fetchMistakes();
+  return () => requestRef.current?.abort();
   }, [fetchMistakes]);
 
   // Handle Level & Status Actions
@@ -367,6 +373,7 @@ export default function LearnerMistakeVaultPage() {
 
   return (
   <div className="w-full max-w-7xl mx-auto space-y-6 sm:space-y-8 pb-28 sm:pb-20">
+  {loadError && <div role="alert" className="ui-panel space-y-3"><p>{loadError}</p><button className="ui-button ui-button-primary" onClick={()=>fetchMistakes()}>Retry Mistake Vault</button></div>}
   {/* ========================================================================= */}
   {/* SECTION A: PAGE HEADER & BRANDED IDENTITY  */}
   {/* ========================================================================= */}
@@ -384,7 +391,7 @@ export default function LearnerMistakeVaultPage() {
   </span>
   </div>
 
-  <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-tight font-tamil flex items-center gap-3">
+  <h1 className="ui-page-title font-tamil">
   <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-400/40 flex items-center justify-center text-amber-500 shrink-0 shadow-md shadow-amber-500/10">
   <Flame className="w-6 h-6 animate-pulse"/>
   </div>
@@ -408,7 +415,7 @@ export default function LearnerMistakeVaultPage() {
   title={t('புதுப்பி','Refresh Data')}
   >
   <RefreshCw className={`w-3.5 h-3.5 text-amber-500 ${refreshing ?'animate-spin':''}`} />
-  <span className="hidden sm:inline">{t('புதுப்பி','Refresh')}</span>
+  <span className="hidden xl:inline">{t('புதுப்பி','Refresh')}</span>
   </button>
 
   <button
@@ -649,8 +656,8 @@ export default function LearnerMistakeVaultPage() {
   }`}
   >
   <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0"/>
-  <span className="sm:hidden truncate">{t('மீள்பார்வை','Due')}</span>
-  <span className="hidden sm:inline">{t('இன்றைய மீள்பார்வை (Due for Review)','Due for Review')}</span>
+  <span className="xl:hidden truncate">{t('மீள்பார்வை','Due')}</span>
+  <span className="hidden xl:inline">{t('இன்றைய மீள்பார்வை (Due for Review)','Due for Review')}</span>
   <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
   {metrics.dueCount}
   </span>
@@ -665,8 +672,8 @@ export default function LearnerMistakeVaultPage() {
   }`}
   >
   <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-500 shrink-0"/>
-  <span className="sm:hidden truncate">{t('அனைத்தும்','All')}</span>
-  <span className="hidden sm:inline">{t('அனைத்து தவறுகளும் (All Mistakes)','All Mistakes')}</span>
+  <span className="xl:hidden truncate">{t('அனைத்தும்','All')}</span>
+  <span className="hidden xl:inline">{t('அனைத்து தவறுகளும் (All Mistakes)','All Mistakes')}</span>
   <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
   {mistakes.length}
   </span>
@@ -681,8 +688,8 @@ export default function LearnerMistakeVaultPage() {
   }`}
   >
   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0"/>
-  <span className="sm:hidden truncate">{t('தேர்ச்சி','Mastered')}</span>
-  <span className="hidden sm:inline">{t('தேர்ச்சி பெற்றவை (Mastered)','Mastered')}</span>
+  <span className="xl:hidden truncate">{t('தேர்ச்சி','Mastered')}</span>
+  <span className="hidden xl:inline">{t('தேர்ச்சி பெற்றவை (Mastered)','Mastered')}</span>
   <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
   {metrics.masteredCount}
   </span>
@@ -690,7 +697,7 @@ export default function LearnerMistakeVaultPage() {
   </div>
 
   {/* Search, Subject, Difficulty & Sorting Control Bar */}
-  <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+  <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3 min-w-0">
   {/* Search Input */}
   <div className="relative flex-1 min-w-0">
   <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400"/>
@@ -712,12 +719,12 @@ export default function LearnerMistakeVaultPage() {
   </div>
 
   {/* Filter Dropdowns: 3-col balanced grid on mobile */}
-  <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 shrink-0">
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full min-w-0 xl:w-auto xl:flex xl:flex-wrap xl:items-center">
   {/* Subject Selector */}
   <select
   value={subjectFilter}
   onChange={(e) => setSubjectFilter(e.target.value)}
-  className="bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
+  className="w-full min-w-0 max-w-full xl:w-auto bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
   >
   <option value="all">{t('அனைத்து பாடங்கள் (All Subjects)','All Subjects')}</option>
   <option value="tamil">{t('பொதுத்தமிழ்','General Tamil')}</option>
@@ -729,7 +736,7 @@ export default function LearnerMistakeVaultPage() {
   <select
   value={difficultyFilter}
   onChange={(e) => setDifficultyFilter(e.target.value)}
-  className="bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
+  className="w-full min-w-0 max-w-full xl:w-auto bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
   >
   <option value="all">{t('அனைத்து நிலைகள் (All Difficulties)','All Difficulties')}</option>
   <option value="easy">{t('எளிது (Easy)','Easy')}</option>
@@ -741,7 +748,7 @@ export default function LearnerMistakeVaultPage() {
   <select
   value={sortBy}
   onChange={(e) => setSortBy(e.target.value as any)}
-  className="bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
+  className="w-full min-w-0 max-w-full xl:w-auto bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
   >
   <option value="next_review">{t('அடுத்த மீள்பார்வை (Soonest First)','Next Review Date')}</option>
   <option value="most_incorrect">{t('அதிக தவறுகள் (Most Incorrect)','Most Incorrect')}</option>

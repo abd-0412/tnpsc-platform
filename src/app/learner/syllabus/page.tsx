@@ -176,13 +176,13 @@ export default function LearnerSyllabusExplorerPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-28">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="ui-page-header">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0 shadow-md shadow-indigo-500/10">
             <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white leading-tight">
+            <h1 className="ui-page-title flex items-center gap-2">
               {t('பாடத்திட்ட ஆய்வு மையம்', 'Syllabus Explorer')}
             </h1>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -349,7 +349,7 @@ export default function LearnerSyllabusExplorerPage() {
                     className="p-5 bg-slate-850/80 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 cursor-pointer"
                     onClick={() => toggleTerm(term.id)}
                   >
-                    <div className="flex items-center space-x-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                         {isTermExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                       </div>

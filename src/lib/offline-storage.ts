@@ -139,45 +139,10 @@ export async function syncOfflineSubmissionsToServer(): Promise<{
   syncedCount: number;
   failedCount: number;
 }> {
-  if (typeof window === 'undefined' || !navigator.onLine) {
-    return { syncedCount: 0, failedCount: 0 };
-  }
-
+  // Legacy device-local submissions have no verified account or server attempt ID.
+  // Retain them without sending them to another user's account or falsely marking them synced.
   const pending = await getPendingSubmissions();
-  if (pending.length === 0) {
-    return { syncedCount: 0, failedCount: 0 };
-  }
-
-  let syncedCount = 0;
-  let failedCount = 0;
-
-  for (const sub of pending) {
-    try {
-      const response = await fetch(`/api/learner/tests/${sub.testId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          answers: sub.answers,
-          time_spent_seconds: sub.timeSpentSeconds || {},
-          time_remaining_seconds: sub.timeRemainingSeconds,
-          is_offline_sync: true,
-          offline_submitted_at: sub.submittedAt,
-        }),
-      });
-
-      if (response.ok) {
-        await markSubmissionSynced(sub.id);
-        syncedCount++;
-      } else {
-        failedCount++;
-      }
-    } catch (err) {
-      console.warn('[Offline Sync] Failed to sync attempt:', sub.id, err);
-      failedCount++;
-    }
-  }
-
-  return { syncedCount, failedCount };
+  return { syncedCount: 0, failedCount: pending.length };
 }
 
 /**
@@ -190,7 +155,7 @@ export async function seedSampleOfflineBundle(): Promise<OfflineTestBundle> {
     title: '6-ஆம் வகுப்பு மாதிரித் தேர்வு (Offline Demo Test)',
     examTitle: 'TNPSC குரூப் 4 & VAO - Samacheer Kalvi 6th Std Practice',
     durationMinutes: 45,
-    totalQuestions: 15,
+    totalQuestions: 5,
     standard: '6',
     cachedAt: new Date().toISOString(),
     questions: [

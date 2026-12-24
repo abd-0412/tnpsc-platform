@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Noto_Sans_Tamil } from 'next/font/google';
 import './globals.css';
+import { ThemeProvider } from '@/context/ThemeContext';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -39,7 +40,6 @@ export const viewport = {
   themeColor: '#0f1230',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -48,9 +48,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ta" className={`${inter.variable} ${notoSansTamil.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-sans bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-        {children}
+    <html lang="ta" data-theme="dark" suppressHydrationWarning className={`${inter.variable} ${notoSansTamil.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col font-sans portal-theme">
+        <script dangerouslySetInnerHTML={{ __html: "(function(){try{var p=localStorage.getItem('tnpsc-theme');var t=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p==='light'?'light':'dark';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t}catch(e){}})()" }} />
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

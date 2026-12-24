@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
+import ThemeControl from '@/components/ui/ThemeControl';
 import {
   Settings,
   User,
@@ -184,6 +185,11 @@ export default function LearnerSettingsPage() {
         </div>
       )}
 
+      <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-6">
+        <h2 className="text-sm font-bold text-white mb-3">{t('திரைத் தோற்றம்', 'Appearance')}</h2>
+        <ThemeControl lang={lang} />
+        <p className="text-xs text-slate-400 mt-2">{t('இந்தச் சாதனத்தில் உங்கள் விருப்பம் சேமிக்கப்படும்.', 'Your theme preference is saved on this device.')}</p>
+      </section>
       <form onSubmit={handleSave} className="bg-slate-900/80 border border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-7 space-y-5 sm:space-y-6 shadow-sm">
         {/* 1. General Information */}
         <div className="space-y-3 sm:space-y-4">

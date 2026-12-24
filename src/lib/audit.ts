@@ -13,7 +13,7 @@ export async function logAuditEvent(
   entry: AuditLogEntry
 ): Promise<void> {
   try {
-    await supabase.from('audit_logs').insert([
+    const {error} = await supabase.from('audit_logs').insert([
       {
         user_id: entry.userId || null,
         action: entry.action,
@@ -23,6 +23,7 @@ export async function logAuditEvent(
         created_at: new Date().toISOString(),
       },
     ]);
+    if (error) throw error;
   } catch (err) {
     console.error('Failed to log audit event:', err);
     // Don't crash main operation if audit logging has an issue
@@ -43,7 +44,10 @@ export async function logBulkAuditEvents(
       details: entry.details || {},
       created_at: new Date().toISOString(),
     }));
-    await supabase.from('audit_logs').insert(payload);
+    for (let i=0; i<payload.length; i+=200) {
+      const {error} = await supabase.from('audit_logs').insert(payload.slice(i,i+200));
+      if (error) throw error;
+    }
   } catch (err) {
     console.error('Failed to log bulk audit events:', err);
   }

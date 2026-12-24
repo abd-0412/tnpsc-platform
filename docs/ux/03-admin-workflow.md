@@ -1,0 +1,8 @@
+# Phase 3 — Admin workflow and import safety
+
+- Import: large JSON / JSONL is planned locally into 250-record, 1.5 MB batches with stable explicit IDs. Cross-batch duplicate IDs are rejected before writes. Every batch is separately previewed and committed as draft. The tracker is session-local; re-uploading is safe by existing-ID detection. Large CSV needs external splitting or JSONL export; API rejects payloads over 1.5 MB or 1,000 rows.
+- Verification: search by ID, batch prefix, question text and subject; 10/25/50 page size; selected IDs can span pages; filters reset selection. Approve/publish requires explicitly selected questions and factual-review confirmation. Automated checks do not constitute human factual review.
+- Question Bank: displayed scope and bulk API share the same filter implementation, including class, term, unit, lesson and normalized Tamil subject. Oversized matching selections return a clear error before writes. Cap: 200 questions per action.
+- Both bulk APIs require an active admin, report missing/failed writes, and check returned rows. Direct publishing cannot bypass explicit review. Archive restoration to published requires prior published/verified status and valid answers.
+- Audit writes remain best-effort (errors are logged). No schema or production content changes. Multi-row admin actions remain per-row, not a single atomic transaction; successful and failed items are reported.
+- Pending: authenticated device/browser visual regression, live Supabase E2E for these changes, persistent import job history, full quality dashboard query optimization, and GS release packet UI integration.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Database,
@@ -41,6 +41,9 @@ export default function QuestionBankPage() {
 
   // Filters
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const requestSequence = useRef(0);
+  const bankRequest = useRef<AbortController | null>(null);
   const [subject, setSubject] = useState('');
   const [classStd, setClassStd] = useState('');
   const [termFilter, setTermFilter] = useState('');
@@ -123,12 +126,16 @@ export default function QuestionBankPage() {
 
   // 2. Fetch Questions
   const fetchQuestions = async () => {
+    const sequence = ++requestSequence.current;
+    bankRequest.current?.abort();
+    const controller = new AbortController();
+    bankRequest.current = controller;
     setLoading(true);
     setErrorMsg('');
     try {
       const params = new URLSearchParams();
       params.set('tab', activeTab);
-      if (search) params.set('q', search);
+      if (appliedSearch) params.set('q', appliedSearch);
       if (subject) params.set('subject', subject);
       if (classStd) params.set('class', classStd);
       if (termFilter) params.set('term', termFilter);
@@ -140,8 +147,9 @@ export default function QuestionBankPage() {
       params.set('page', page.toString());
       params.set('limit', '15');
 
-      const res = await fetch(`/api/admin/questions?${params.toString()}`);
+      const res = await fetch(`/api/admin/questions?${params.toString()}`, {signal: controller.signal});
       const data = await res.json();
+      if (sequence !== requestSequence.current) return;
       if (!res.ok) throw new Error(data.error || 'Failed to fetch questions');
 
       setQuestions(data.questions || []);
@@ -154,22 +162,25 @@ export default function QuestionBankPage() {
         setSelectedIds(new Set());
       }
     } catch (err: any) {
-      setErrorMsg(err.message);
+      if (!controller.signal.aborted && sequence === requestSequence.current) setErrorMsg(err.message);
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchQuestions();
-  }, [activeTab, page, difficulty, kind, status, subject, classStd, termFilter, unitFilter, lessonFilter]);
+    return () => { bankRequest.current?.abort(); requestSequence.current++; };
+  }, [activeTab, page, difficulty, kind, status, subject, classStd, termFilter, unitFilter, lessonFilter, appliedSearch]);
+
+  useEffect(() => { handleClearSelection(); setPage(1); }, [activeTab, difficulty, kind, status, subject, classStd, termFilter, unitFilter, lessonFilter, appliedSearch]);
 
   // Handle Search on Enter
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
     handleClearSelection();
-    fetchQuestions();
+    setAppliedSearch(search.trim());
   };
 
   const handleTabChange = (tab: 'active' | 'rejected' | 'archived' | 'deleted') => {
@@ -219,6 +230,8 @@ export default function QuestionBankPage() {
   };
 
   const handleSelectAllMatching = () => {
+    if (loading) return;
+    if (totalQuestions > 200) { window.alert('Narrow the filters to 200 questions or fewer for a safe bulk action.'); return; }
     setSelectionMode('all_matching');
     setDeselectedIds(new Set());
   };
@@ -281,7 +294,8 @@ export default function QuestionBankPage() {
         selectAllMatching: !isExplicitSingle && selectionMode === 'all_matching',
         filters: !isExplicitSingle && selectionMode === 'all_matching' ? {
           tab: activeTab,
-          q: search,
+          q: appliedSearch,
+          class: classStd, term: termFilter, unit: unitFilter, lesson: lessonFilter,
           subject,
           difficulty,
           kind,
@@ -302,6 +316,7 @@ export default function QuestionBankPage() {
       setDeleteModalOpen(false);
       setDeleteTargetIds([]);
       handleClearSelection();
+      if (data.failedCount) window.alert(data.failedRecords.map((r: {id:string;reason:string})=>r.id + ': ' + r.reason).join('\n'));
       setSuccessMsg(data.message || 'Deletion completed.');
       setTimeout(() => setSuccessMsg(''), 4000);
       fetchQuestions();
@@ -326,7 +341,8 @@ export default function QuestionBankPage() {
         selectAllMatching: !isExplicitSingle && selectionMode === 'all_matching',
         filters: !isExplicitSingle && selectionMode === 'all_matching' ? {
           tab: activeTab,
-          q: search,
+          q: appliedSearch,
+          class: classStd, term: termFilter, unit: unitFilter, lesson: lessonFilter,
           subject,
           difficulty,
           kind,
@@ -347,6 +363,7 @@ export default function QuestionBankPage() {
       setRestoreModalOpen(false);
       setRestoreTargetIds([]);
       handleClearSelection();
+      if (data.failedCount) window.alert(data.failedRecords.map((r: {id:string;reason:string})=>r.id + ': ' + r.reason).join('\n'));
       setSuccessMsg(data.message || 'Restored successfully.');
       setTimeout(() => setSuccessMsg(''), 4000);
       fetchQuestions();
@@ -368,7 +385,8 @@ export default function QuestionBankPage() {
         selectAllMatching: selectionMode === 'all_matching',
         filters: selectionMode === 'all_matching' ? {
           tab: activeTab,
-          q: search,
+          q: appliedSearch,
+          class: classStd, term: termFilter, unit: unitFilter, lesson: lessonFilter,
           subject,
           difficulty,
           kind,
@@ -386,6 +404,7 @@ export default function QuestionBankPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Bulk archive failed');
       handleClearSelection();
+      if (data.failedCount) window.alert(data.failedRecords.map((r: {id:string;reason:string})=>r.id + ': ' + r.reason).join('\n'));
       setSuccessMsg(data.message || 'Questions archived.');
       setTimeout(() => setSuccessMsg(''), 4000);
       fetchQuestions();
@@ -407,7 +426,8 @@ export default function QuestionBankPage() {
         selectAllMatching: !isExplicitSingle && selectionMode === 'all_matching',
         filters: !isExplicitSingle && selectionMode === 'all_matching' ? {
           tab: activeTab,
-          q: search,
+          q: appliedSearch,
+          class: classStd, term: termFilter, unit: unitFilter, lesson: lessonFilter,
           subject,
           difficulty,
           kind,
@@ -427,6 +447,7 @@ export default function QuestionBankPage() {
       setRejectionModalOpen(false);
       setRejectionTargetIds([]);
       handleClearSelection();
+      if (data.failedCount) window.alert(data.failedRecords.map((r: {id:string;reason:string})=>r.id + ': ' + r.reason).join('\n'));
       setSuccessMsg(data.message || 'Questions marked as rejected.');
       setTimeout(() => setSuccessMsg(''), 4000);
       fetchQuestions();
@@ -449,7 +470,8 @@ export default function QuestionBankPage() {
         selectAllMatching: !isExplicit && selectionMode === 'all_matching',
         filters: (!isExplicit && selectionMode === 'all_matching') ? {
           tab: activeTab,
-          q: search,
+          q: appliedSearch,
+          class: classStd, term: termFilter, unit: unitFilter, lesson: lessonFilter,
           subject,
           difficulty,
           kind,
@@ -466,6 +488,7 @@ export default function QuestionBankPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Resubmit failed');
       handleClearSelection();
+      if (data.failedCount) window.alert(data.failedRecords.map((r: {id:string;reason:string})=>r.id + ': ' + r.reason).join('\n'));
       setSuccessMsg(data.message || 'Questions resubmitted to Draft.');
       setTimeout(() => setSuccessMsg(''), 4000);
       fetchQuestions();
@@ -490,7 +513,8 @@ export default function QuestionBankPage() {
         selectAllMatching: !isExplicit && selectionMode === 'all_matching',
         filters: (!isExplicit && selectionMode === 'all_matching') ? {
           tab: activeTab,
-          q: search,
+          q: appliedSearch,
+          class: classStd, term: termFilter, unit: unitFilter, lesson: lessonFilter,
           subject,
           difficulty,
           kind,
@@ -507,6 +531,7 @@ export default function QuestionBankPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Move to revision failed');
       handleClearSelection();
+      if (data.failedCount) window.alert(data.failedRecords.map((r: {id:string;reason:string})=>r.id + ': ' + r.reason).join('\n'));
       setSuccessMsg(data.message || 'Questions moved to Revision.');
       setTimeout(() => setSuccessMsg(''), 4000);
       fetchQuestions();
@@ -520,9 +545,9 @@ export default function QuestionBankPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="ui-page-header">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-2.5">
+          <h1 className="ui-page-title flex items-center gap-2">
             <Database className="w-6 h-6 text-amber-400" />
             <span>மத்திய வினா வங்கி (Central Question Bank)</span>
           </h1>
@@ -531,7 +556,7 @@ export default function QuestionBankPage() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/import"
             className="inline-flex items-center space-x-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-all"
